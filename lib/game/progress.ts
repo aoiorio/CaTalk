@@ -9,13 +9,13 @@ export type Reward = {
   fromLevel: number;
   toLevel: number;
   unlocked: Unlock[];
-  /** この気分のカードを初めて手に入れた */
+  /** This is the first time they got this mood card. */
   newMood: boolean;
 };
 
 const LOG_LIMIT = 30;
 
-/** 会話が1回成立したときの更新(絆XP・会話ログ・図鑑) */
+/** Update applied when a conversation happens (bond XP, chat log, collection). */
 export function recordTalk(cat: SavedCat, speech: Speech, now: Date = new Date()) {
   const change = applyTalk(cat.bond, now);
   const prev = cat.moods[speech.mood];
@@ -43,7 +43,7 @@ export function recordTalk(cat: SavedCat, speech: Speech, now: Date = new Date()
   return { cat: next, result };
 }
 
-/** なでなで1回分 */
+/** One petting stroke. */
 export function recordPet(cat: SavedCat, now: Date = new Date()) {
   const change = applyPet(cat.bond, now);
   const result = {

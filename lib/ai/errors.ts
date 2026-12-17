@@ -1,8 +1,8 @@
-/** プロバイダーに依存しない、AI呼び出しのエラー。画面側はこのコードだけを見る */
+/** Provider-agnostic errors for AI calls. The UI only looks at these codes. */
 export type AiErrorCode =
-  | "no_api_key" // キー未設定・無効 → デモ表示に切り替える
-  | "ai_unavailable" // 残高不足・地域制限など、こちらでは直せない問題 → デモ表示
-  | "upstream_busy" // レート制限・混雑
+  | "no_api_key" // key missing or invalid -> switch to demo mode
+  | "ai_unavailable" // out of credit, region limits, etc. -> demo mode
+  | "upstream_busy" // rate limited or overloaded
   | "upstream_unreachable"
   | "generation_failed";
 

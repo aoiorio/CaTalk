@@ -1,14 +1,14 @@
-/** 絆(きずな)XPとレベルの計算。画面や保存先に依存しない純粋関数だけを置く */
+/** Bond XP and level calculations: pure functions only, independent of the UI and storage. */
 
-/** レベル N に到達するために必要な累計XP(配列の添字 = レベル-1) */
+/** Cumulative XP needed to reach level N (array index = level - 1). */
 export const LEVEL_XP = [0, 30, 80, 150, 250, 400, 600, 850, 1150, 1500];
 export const MAX_LEVEL = LEVEL_XP.length;
 
 export const TALK_XP = 10;
-export const DAILY_BONUS_XP = 15; // その日の最初の会話
-export const STREAK_STEP_XP = 2; // 連続日数ごとの上乗せ
+export const DAILY_BONUS_XP = 15; // first conversation of the day
+export const STREAK_STEP_XP = 2; // extra per day of streak
 export const STREAK_CAP = 5;
-export const PET_DAILY_CAP = 10; // なでなでで増える絆は1日10まで
+export const PET_DAILY_CAP = 10; // petting adds at most 10 XP per day
 
 export type Bond = {
   xp: number;
@@ -42,7 +42,7 @@ export function levelProgress(xp: number) {
   return { level, current: xp - base, needed: next - base, ratio: (xp - base) / (next - base), max: false };
 }
 
-/** 端末のローカル日付(YYYY-MM-DD)。デイリー判定は「その人の1日」で行う */
+/** The device's local date (YYYY-MM-DD). The daily bonus follows the player's own day. */
 export function dayKey(d: Date = new Date()) {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
@@ -84,7 +84,7 @@ export function applyTalk(bond: Bond, now: Date = new Date()): BondChange {
   };
 }
 
-/** なでなで1回分(+1)。1日の上限に達していたら増えない */
+/** One petting stroke (+1). Adds nothing once the daily cap is reached. */
 export function applyPet(bond: Bond, now: Date = new Date()): BondChange {
   const today = dayKey(now);
   const petXpToday = bond.petDay === today ? bond.petXpToday : 0;
@@ -101,12 +101,12 @@ export function applyPet(bond: Bond, now: Date = new Date()): BondChange {
   };
 }
 
-/** 今日もう会話したか(デイリーボーナス受け取り済みか) */
+/** Whether they have already talked today (daily bonus claimed). */
 export function talkedToday(bond: Bond, now: Date = new Date()) {
   return bond.lastTalkDay === dayKey(now);
 }
 
-/** 連続日数。昨日より前に途切れていたら0として見せる */
+/** Streak length. Shown as 0 if it broke before yesterday. */
 export function currentStreak(bond: Bond, now: Date = new Date()) {
   if (!bond.lastTalkDay) return 0;
   return dayDiff(bond.lastTalkDay, dayKey(now)) <= 1 ? bond.streak : 0;

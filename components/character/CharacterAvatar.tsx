@@ -10,7 +10,7 @@ type Props = {
 const SKIN = "#fde3cf";
 const INK = "#5b4636";
 
-/** パラメータ駆動で組み立てる、猫耳としっぽ付きのキャラクター */
+/** A character with cat ears and a tail, assembled from parameters. */
 export default function CharacterAvatar({ character: c, accessory = "none", className }: Props) {
   const { coatColor: coat, secondaryColor: second, eyeColor: eye, outfitColor: outfit } = c;
 
@@ -19,9 +19,9 @@ export default function CharacterAvatar({ character: c, accessory = "none", clas
       viewBox="0 0 200 240"
       className={className}
       role="img"
-      aria-label={`${c.name}のキャラクター`}
+      aria-label={`Character: ${c.name}`}
     >
-      {/* しっぽ */}
+      {/* Tail */}
       <g className="animate-sway">
         <path
           d="M128 196c34-6 52-30 44-62-3-12 8-14 12-4 12 40-10 78-56 82z"
@@ -30,7 +30,7 @@ export default function CharacterAvatar({ character: c, accessory = "none", clas
         <path d="M176 142c4 6 6 12 6 18-5 2-10-1-12-6z" fill={second} />
       </g>
 
-      {/* 後ろ髪 */}
+      {/* Back hair */}
       {c.hairStyle === "long" && (
         <path d="M44 100c-6 50 0 92 18 100h76c18-8 24-50 18-100z" fill={coat} />
       )}
@@ -41,21 +41,21 @@ export default function CharacterAvatar({ character: c, accessory = "none", clas
         </>
       )}
 
-      {/* からだ(服) */}
+      {/* Body (outfit) */}
       <path d="M58 232c0-40 18-66 42-66s42 26 42 66z" fill={outfit} />
       <path d="M86 168c4 10 10 14 14 14s10-4 14-14c-8-3-20-3-28 0z" fill={SKIN} />
       <circle cx="100" cy="196" r="4" fill="#fff" opacity="0.85" />
 
-      {/* 猫耳 */}
+      {/* Cat ears */}
       <path d="M52 70 60 22 98 54z" fill={coat} />
       <path d="M148 70 140 22 102 54z" fill={coat} />
       <path d="M62 60 66 36 86 54z" fill="#f7c6b8" />
       <path d="M138 60 134 36 114 54z" fill="#f7c6b8" />
 
-      {/* 顔 */}
+      {/* Face */}
       <ellipse cx="100" cy="104" rx="52" ry="50" fill={SKIN} />
 
-      {/* 毛柄 */}
+      {/* Coat pattern */}
       {c.pattern === "bicolor" && (
         <path d="M100 54c20 0 38 14 46 30-18-4-34-14-46-30z" fill={second} />
       )}
@@ -69,7 +69,7 @@ export default function CharacterAvatar({ character: c, accessory = "none", clas
         <ellipse cx="100" cy="116" rx="18" ry="14" fill={coat} opacity="0.25" />
       )}
 
-      {/* 前髪(髪型) */}
+      {/* Bangs (hairstyle) */}
       <path
         d={
           c.hairStyle === "short"
@@ -91,14 +91,14 @@ export default function CharacterAvatar({ character: c, accessory = "none", clas
         </>
       )}
 
-      {/* キジトラの縞(前髪の上に重ねる) */}
+      {/* Tabby stripes (drawn over the bangs) */}
       {c.pattern === "tabby" && (
         <g stroke={second} strokeWidth="4" strokeLinecap="round" opacity="0.85">
           <path d="M92 46v10M100 44v12M108 46v10" />
         </g>
       )}
 
-      {/* アクセサリー(絆レベルで解放) */}
+      {/* Accessories (unlocked by bond level) */}
       {accessory === "ribbon" && (
         <g transform="translate(138 52)">
           <path d="M0 0-16-10v20z" fill="#e8806a" />
@@ -132,7 +132,7 @@ export default function CharacterAvatar({ character: c, accessory = "none", clas
         </g>
       )}
 
-      {/* 目 */}
+      {/* Eyes */}
       <g>
         <ellipse cx="78" cy="108" rx="9" ry="11" fill={eye} />
         <ellipse cx="122" cy="108" rx="9" ry="11" fill={eye} />
@@ -142,7 +142,7 @@ export default function CharacterAvatar({ character: c, accessory = "none", clas
         <circle cx="125" cy="104" r="2.6" fill="#fff" />
       </g>
 
-      {/* ほほ・鼻・口 */}
+      {/* Cheeks, nose, mouth */}
       <ellipse cx="64" cy="124" rx="8" ry="5" fill="#f7a9a0" opacity="0.5" />
       <ellipse cx="136" cy="124" rx="8" ry="5" fill="#f7a9a0" opacity="0.5" />
       <path d="M96 122h8l-4 5z" fill="#e8806a" />

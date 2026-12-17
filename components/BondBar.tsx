@@ -5,11 +5,11 @@ import { levelProgress } from "@/lib/game/bond";
 
 type Props = { xp: number };
 
-/** きずなレベルと、次のレベルまでのゲージ */
+/** Bond level and the gauge toward the next level. */
 export default function BondBar({ xp }: Props) {
   const p = levelProgress(xp);
   return (
-    <div className="flex w-full items-center gap-3" aria-label={`きずなレベル ${p.level}`}>
+    <div className="flex w-full items-center gap-3" aria-label={`Bond level ${p.level}`}>
       <span className="shrink-0 rounded-full bg-salmon-deep px-2.5 py-0.5 text-xs font-bold text-white">
         Lv.{p.level}
       </span>

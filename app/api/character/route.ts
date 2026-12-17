@@ -2,8 +2,8 @@ import { aiErrorResponse } from "@/lib/ai/errors";
 import { generateCharacter } from "@/lib/ai";
 import { clientIp, rateLimited } from "@/lib/rateLimit";
 
-// 画像は base64 で受け取る。クライアントで縮小済みだが、サーバー側でも上限を設ける
-const MAX_BASE64_LENGTH = 2_000_000; // 約1.5MB
+// The image arrives as base64. The client already downscales it, but the server enforces a limit too
+const MAX_BASE64_LENGTH = 2_000_000; // about 1.5 MB
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 type AllowedType = (typeof ALLOWED_TYPES)[number];
 

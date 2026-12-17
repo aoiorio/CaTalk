@@ -19,7 +19,7 @@ export async function POST(request: Request) {
 
   const parsed = SpeakRequestSchema.safeParse(body);
   if (!parsed.success) return error("invalid_input", 400);
-  // 声が検出できなかった場合はモデルを呼ばない(クライアント側で案内を出す)
+  // If no voice was detected, do not call the model (the client shows guidance instead)
   if (parsed.data.features.silent) return error("silent", 422);
 
   try {

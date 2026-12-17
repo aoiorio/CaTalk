@@ -1,6 +1,6 @@
 type Props = { className?: string };
 
-/** 肉球モチーフ。ボタンやローディングなど、さりげなく猫の気配を出すために使う */
+/** Paw-pad motif. Used on buttons and loaders to quietly add a bit of cat. */
 export default function PawIcon({ className }: Props) {
   return (
     <svg
