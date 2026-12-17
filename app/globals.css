@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+:root {
+  --cream: #fff8ee;
+  --milk: #f6e9d7;
+  --cocoa: #5b4636;
+  --cocoa-soft: #8a7360;
+  --salmon: #f4a28c;
+  --salmon-deep: #e8806a;
+  --butter: #f7d98b;
+}
+
+@theme inline {
+  --color-cream: var(--cream);
+  --color-milk: var(--milk);
+  --color-cocoa: var(--cocoa);
+  --color-cocoa-soft: var(--cocoa-soft);
+  --color-salmon: var(--salmon);
+  --color-salmon-deep: var(--salmon-deep);
+  --color-butter: var(--butter);
+  --font-sans: var(--font-maru), ui-rounded, system-ui, sans-serif;
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html {
+  background: var(--cream);
+}
+
+body {
+  background: var(--cream);
+  color: var(--cocoa);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ゆっくり揺れるしっぽ・呼吸のようなモーション */
+@keyframes sway {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(8deg); }
+}
+
+@keyframes breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
+.animate-sway {
+  transform-origin: 10% 90%;
+  animation: sway 3.6s var(--ease-soft) infinite;
+}
+
+.animate-breathe {
+  animation: breathe 4.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sway,
+  .animate-breathe {
+    animation: none;
+  }
+}
