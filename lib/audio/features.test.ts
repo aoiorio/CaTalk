@@ -93,4 +93,17 @@ describe("extractFeatures", () => {
     const f = extractFeatures(synth(2, [{ from: 0.5, to: 0.54, amp: 0.5, freq: () => 500 }]), SR);
     expect(f.silent).toBe(true);
   });
+
+  it("a quiet phone-level call over a little background noise still counts", () => {
+    const call = synth(3, [{ from: 0.5, to: 1.3, amp: 0.02, freq: () => 600 }]);
+    const noisy = call.map((v) => v + (Math.random() - 0.5) * 0.004);
+    const f = extractFeatures(noisy, SR);
+    expect(f.silent).toBe(false);
+    expect(f.burstCount).toBe(1);
+  });
+
+  it("steady background hum with no call is silent", () => {
+    const hum = synth(3, [{ from: 0, to: 3, amp: 0.02, freq: () => 120 }]);
+    expect(extractFeatures(hum, SR).silent).toBe(true);
+  });
 });
