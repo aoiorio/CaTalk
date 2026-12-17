@@ -19,7 +19,7 @@ const speakReq: SpeakRequest = {
     pitchHz: 500, pitchBand: "mid", contour: "rising", loudness: "medium", silent: false,
   },
   bondLevel: 3,
-  recent: ["前のセリフ"],
+  recent: ["the previous line"],
 };
 
 const ok = (obj: unknown) => (res: import("node:http").ServerResponse) => {
@@ -48,7 +48,7 @@ beforeAll(async () => {
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   process.env.GEMINI_API_KEY = "test-key";
   process.env.GEMINI_BASE_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  gemini = await import("./gemini"); // 環境変数を設定してから読み込む
+  gemini = await import("./gemini"); // import only after the environment variables are set
 });
 afterAll(() => new Promise<void>((r) => server.close(() => r())));
 beforeEach(() => {
@@ -56,11 +56,11 @@ beforeEach(() => {
 });
 
 describe("toGeminiSchema", () => {
-  it("$schema を外し、enum・description を保つ", () => {
+  it("drops $schema and keeps enums and descriptions", () => {
     const s = gemini.toGeminiSchema(CharacterSchema) as Json;
     expect(s.$schema).toBeUndefined();
     expect(s.properties.pattern.enum).toContain("tabby");
-    expect(s.properties.name.description).toContain("名前");
+    expect(s.properties.name.description).toContain("name");
     expect(s.required).toContain("hairStyle");
     const speech = gemini.toGeminiSchema(SpeechSchema) as Json;
     expect(speech.properties.mood.enum).toContain("happy");
@@ -68,26 +68,26 @@ describe("toGeminiSchema", () => {
 });
 
 describe("generateSpeech", () => {
-  it("リクエストを正しい形で送り、結果を返す", async () => {
-    respond = ok({ line: "ねえ、なでて?", mood: "curious", meaning: "なでて?" });
+  it("sends a well-formed request and returns the result", async () => {
+    respond = ok({ line: "Hey, pet me?", mood: "curious", meaning: "Pet me?" });
     const r = await gemini.generateSpeech(speakReq);
-    expect(r).toEqual({ ok: true, speech: { line: "ねえ、なでて?", mood: "curious", meaning: "なでて?" } });
+    expect(r).toEqual({ ok: true, speech: { line: "Hey, pet me?", mood: "curious", meaning: "Pet me?" } });
 
     const { url, body } = captured[0];
     expect(url).toContain("/v1beta/models/");
     expect(url).toContain(":generateContent");
-    expect(url).toContain("gemini-flash-latest");
+    expect(url).toContain("gemini-flash-lite-latest");
     expect(body.generationConfig.responseMimeType).toBe("application/json");
     expect(body.generationConfig.responseJsonSchema.properties.line).toBeDefined();
     expect(body.generationConfig.responseJsonSchema.$schema).toBeUndefined();
     expect(JSON.stringify(body.systemInstruction)).toContain("CaTalk");
     const userText = body.contents[0].parts[0].text as string;
     expect(userText).toContain("<bond_level>3</bond_level>");
-    expect(userText).toContain("前のセリフ");
+    expect(userText).toContain("the previous line");
     expect(userText).toContain('"burstCount":1');
   });
 
-  it("安全性ブロックは refusal", async () => {
+  it("a safety block becomes refusal", async () => {
     respond = (res) => {
       res.setHeader("content-type", "application/json");
       res.end(JSON.stringify({ promptFeedback: { blockReason: "SAFETY" } }));
@@ -95,10 +95,10 @@ describe("generateSpeech", () => {
     expect(await gemini.generateSpeech(speakReq)).toEqual({ ok: false, reason: "refusal" });
   });
 
-  it("JSONでない・スキーマ違反は parse_failed", async () => {
+  it("non-JSON or a schema violation becomes parse_failed", async () => {
     respond = (res) => {
       res.setHeader("content-type", "application/json");
-      res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: "ごめん、JSONじゃない" }] }, finishReason: "STOP" }] }));
+      res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: "Sorry, this is not JSON" }] }, finishReason: "STOP" }] }));
     };
     expect(await gemini.generateSpeech(speakReq)).toEqual({ ok: false, reason: "parse_failed" });
     respond = ok({ line: "x", mood: "not-a-mood", meaning: "y" });
@@ -112,26 +112,60 @@ describe("generateSpeech", () => {
     [400, "API key not valid. Please pass a valid API key.", "no_api_key"],
     [403, "User location is not supported", "ai_unavailable"],
     [500, "internal", "upstream_unreachable"],
-  ])("HTTP %i は %s → %s", async (code, message, expected) => {
+  ])("HTTP %i (%s) -> %s", async (code, message, expected) => {
     respond = status(code as number, message as string);
     await expect(gemini.generateSpeech(speakReq)).rejects.toMatchObject({ code: expected });
     await expect(gemini.generateSpeech(speakReq)).rejects.toBeInstanceOf(AiError);
   });
 });
 
+describe("retry on 503", () => {
+  it("retries once and succeeds when the first call is overloaded", async () => {
+    let calls = 0;
+    respond = (res) => {
+      calls++;
+      if (calls === 1) return status(503, "The model is overloaded")(res);
+      return ok({ line: "Hi!", mood: "happy", meaning: "Hello" })(res);
+    };
+    const r = await gemini.generateSpeech(speakReq);
+    expect(calls).toBe(2);
+    expect(r.ok).toBe(true);
+  });
+});
+
+describe("generateCatSpeak", () => {
+  it("sends the owner's message and returns cleaned cat sounds", async () => {
+    respond = ok({ catSpeak: "Mrrrow? Prrr 123 <b>mew</b>!", tone: "soft and rising", mood: "curious" });
+    const r = await gemini.generateCatSpeak({ character: MOCK_CHARACTER, text: "Where are you?", bondLevel: 2 });
+    expect(r).toEqual({ ok: true, catSpeak: { catSpeak: "Mrrrow? Prrr mew !", tone: "soft and rising", mood: "curious" } });
+    const text = captured[0].body.contents[0].parts[0].text as string;
+    expect(text).toContain("<owner_message>");
+    expect(text).toContain("Where are you?");
+    expect(JSON.stringify(captured[0].body.systemInstruction)).toContain("cat language");
+  });
+
+  it("treats a reply with no cat sounds as parse_failed", async () => {
+    respond = ok({ catSpeak: "12345", tone: "flat", mood: "happy" });
+    expect(await gemini.generateCatSpeak({ character: MOCK_CHARACTER, text: "hi", bondLevel: 1 })).toEqual({
+      ok: false,
+      reason: "parse_failed",
+    });
+  });
+});
+
 describe("generateCharacter", () => {
-  it("画像を inlineData で送り、色を整えて返す", async () => {
+  it("sends the image as inlineData and tidies the colors", async () => {
     respond = ok({ ...MOCK_CHARACTER, coatColor: "not-a-color" });
     const r = await gemini.generateCharacter("QUJD", "image/jpeg");
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.character.coatColor).toBe("#c98b5a"); // 不正な色は既定に戻る
+    if (r.ok) expect(r.character.coatColor).toBe("#c98b5a"); // an invalid color falls back to the default
     const part = captured[0].body.contents[0].parts[0];
     expect(part.inlineData).toEqual({ mimeType: "image/jpeg", data: "QUJD" });
   });
 });
 
 describe("activeProvider", () => {
-  it("明示指定 > GEMINI_API_KEY の有無 の順で決める", () => {
+  it("explicit setting wins, then the presence of GEMINI_API_KEY", () => {
     const keep = { ...process.env };
     delete process.env.AI_PROVIDER;
     process.env.GEMINI_API_KEY = "k";

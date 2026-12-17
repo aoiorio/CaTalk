@@ -1,31 +1,47 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { CharacterSchema, SpeechSchema, sanitizeCharacter, type SpeakRequest } from "../schema";
+import {
+  CatSpeakSchema,
+  CharacterSchema,
+  SpeechSchema,
+  sanitizeCharacter,
+  type CatSpeakRequest,
+  type SpeakRequest,
+} from "../schema";
 import { AiError } from "./errors";
-import { CHARACTER_SYSTEM, CHARACTER_USER_TEXT, SPEAK_SYSTEM, buildSpeakUserText, clipSpeech } from "./prompts";
-import type { CharacterResult, ImageMediaType, SpeechResult } from "./types";
+import {
+  CATSPEAK_SYSTEM,
+  CHARACTER_SYSTEM,
+  CHARACTER_USER_TEXT,
+  SPEAK_SYSTEM,
+  buildCatSpeakUserText,
+  buildSpeakUserText,
+  cleanCatSpeak,
+  clipSpeech,
+} from "./prompts";
+import type { CatSpeakResult, CharacterResult, ImageMediaType, SpeechResult } from "./types";
 
-// モデルはプランで決めた Sonnet 5.5(画像理解・速度重視)
+// Sonnet 5.5, chosen in the plan for image understanding and speed
 export const ANTHROPIC_MODEL = "claude-sonnet-5-5";
 
 let client: Anthropic | null = null;
 function getClient() {
-  // ANTHROPIC_API_KEY(または ant auth login のプロファイル)から自動解決
+  // Credentials resolve automatically from ANTHROPIC_API_KEY (or an `ant auth login` profile)
   client ??= new Anthropic();
   return client;
 }
 
-/** SDKのエラーをプロバイダー共通のエラーに変換する */
+/** Converts SDK errors into the provider-agnostic AiError. */
 function toAiError(e: unknown): AiError {
   if (e instanceof AiError) return e;
   if (
     e instanceof Anthropic.AuthenticationError ||
-    // キー未設定は SDK が一般 Error(認証方法を解決できない)で投げる
+    // With no key at all, the SDK throws a plain Error (it cannot resolve an auth method)
     (e instanceof Error && /authentication|api[_ ]key/i.test(e.message))
   ) {
     return new AiError("no_api_key", "Anthropic: no usable credentials", { cause: e });
   }
-  // 残高不足など、こちらでは直せない設定上の問題
+  // Out of credit and similar: a setup problem we cannot fix from here
   if (e instanceof Anthropic.BadRequestError && /credit balance/i.test(e.message)) {
     return new AiError("ai_unavailable", "Anthropic: credit balance too low", { cause: e });
   }
@@ -68,13 +84,30 @@ export async function generateSpeech(req: SpeakRequest): Promise<SpeechResult> {
       model: ANTHROPIC_MODEL,
       max_tokens: 1000,
       system: SPEAK_SYSTEM,
-      // 短いセリフなので思考は浅くして応答を速くする
+      // The line is short, so keep thinking shallow to respond faster
       output_config: { effort: "low", format: zodOutputFormat(SpeechSchema) },
       messages: [{ role: "user", content: text }],
     });
     if (response.stop_reason === "refusal") return { ok: false, reason: "refusal" };
     if (!response.parsed_output) return { ok: false, reason: "parse_failed" };
     return { ok: true, speech: clipSpeech(response.parsed_output) };
+  } catch (e) {
+    throw toAiError(e);
+  }
+}
+
+export async function generateCatSpeak(req: CatSpeakRequest): Promise<CatSpeakResult> {
+  try {
+    const response = await getClient().messages.parse({
+      model: ANTHROPIC_MODEL,
+      max_tokens: 800,
+      system: CATSPEAK_SYSTEM,
+      output_config: { effort: "low", format: zodOutputFormat(CatSpeakSchema) },
+      messages: [{ role: "user", content: buildCatSpeakUserText(req) }],
+    });
+    if (response.stop_reason === "refusal") return { ok: false, reason: "refusal" };
+    const cleaned = response.parsed_output && cleanCatSpeak(response.parsed_output);
+    return cleaned ? { ok: true, catSpeak: cleaned } : { ok: false, reason: "parse_failed" };
   } catch (e) {
     throw toAiError(e);
   }

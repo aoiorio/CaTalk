@@ -1,17 +1,16 @@
 import type { VoiceFeatures } from "./audio/features";
 import type { Character, Speech } from "./schema";
 
-/** AIにつながらないときの、ルールベースのデモ用セリフ(特徴量に沿ってざっくり選ぶ) */
+/** Rule-based demo lines for when no AI is available (picked roughly from the voice features). */
 export function demoSpeech(c: Character, f: VoiceFeatures): Speech {
-  const me = c.firstPerson;
   if (f.burstCount >= 3) {
-    return { line: `ねえねえ、${me}の話、聞いてる? ちゃんと聞いてほしいな。`, mood: "lonely", meaning: "かまってほしい!" };
+    return { line: "Hey, hey, are you listening? I really need you to listen!", mood: "lonely", meaning: "Pay attention to me!" };
   }
   if (f.contour === "rising") {
-    return { line: `ねえ、${me}のこと呼んだ? ……なでてくれてもいいよ。`, mood: "curious", meaning: "なでて?" };
+    return { line: "Did you just call me? ...You may pet me, you know.", mood: "curious", meaning: "Pet me?" };
   }
   if (f.loudness === "loud" || f.pitchBand === "low") {
-    return { line: `ちょっと、${me}はごはんの時間だと思うんだけど?`, mood: "hungry", meaning: "ごはんまだ?" };
+    return { line: "Excuse me, but I'm fairly sure it's dinnertime?", mood: "hungry", meaning: "Where's my dinner?" };
   }
-  return { line: `……${c.catchphrase}。`, mood: "happy", meaning: "ごきげんだよ" };
+  return { line: `...${c.catchphrase}.`, mood: "happy", meaning: "I'm content" };
 }
