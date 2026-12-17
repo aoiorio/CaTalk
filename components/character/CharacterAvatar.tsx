@@ -1,0 +1,122 @@
+import type { Character } from "@/lib/schema";
+
+type Props = {
+  character: Character;
+  className?: string;
+};
+
+const SKIN = "#fde3cf";
+const INK = "#5b4636";
+
+/** パラメータ駆動で組み立てる、猫耳としっぽ付きのキャラクター */
+export default function CharacterAvatar({ character: c, className }: Props) {
+  const { coatColor: coat, secondaryColor: second, eyeColor: eye, outfitColor: outfit } = c;
+
+  return (
+    <svg
+      viewBox="0 0 200 240"
+      className={className}
+      role="img"
+      aria-label={`${c.name}のキャラクター`}
+    >
+      {/* しっぽ */}
+      <g className="animate-sway">
+        <path
+          d="M128 196c34-6 52-30 44-62-3-12 8-14 12-4 12 40-10 78-56 82z"
+          fill={coat}
+        />
+        <path d="M176 142c4 6 6 12 6 18-5 2-10-1-12-6z" fill={second} />
+      </g>
+
+      {/* 後ろ髪 */}
+      {c.hairStyle === "long" && (
+        <path d="M44 100c-6 50 0 92 18 100h76c18-8 24-50 18-100z" fill={coat} />
+      )}
+      {c.hairStyle === "twintail" && (
+        <>
+          <path d="M44 96c-24 18-26 60-14 84 14-8 22-40 24-84z" fill={coat} />
+          <path d="M156 96c24 18 26 60 14 84-14-8-22-40-24-84z" fill={coat} />
+        </>
+      )}
+
+      {/* からだ(服) */}
+      <path d="M58 232c0-40 18-66 42-66s42 26 42 66z" fill={outfit} />
+      <path d="M86 168c4 10 10 14 14 14s10-4 14-14c-8-3-20-3-28 0z" fill={SKIN} />
+      <circle cx="100" cy="196" r="4" fill="#fff" opacity="0.85" />
+
+      {/* 猫耳 */}
+      <path d="M52 70 60 22 98 54z" fill={coat} />
+      <path d="M148 70 140 22 102 54z" fill={coat} />
+      <path d="M62 60 66 36 86 54z" fill="#f7c6b8" />
+      <path d="M138 60 134 36 114 54z" fill="#f7c6b8" />
+
+      {/* 顔 */}
+      <ellipse cx="100" cy="104" rx="52" ry="50" fill={SKIN} />
+
+      {/* 毛柄 */}
+      {c.pattern === "bicolor" && (
+        <path d="M100 54c20 0 38 14 46 30-18-4-34-14-46-30z" fill={second} />
+      )}
+      {c.pattern === "calico" && (
+        <>
+          <circle cx="70" cy="76" r="12" fill="#e2a15e" opacity="0.9" />
+          <circle cx="132" cy="80" r="10" fill="#4b3a33" opacity="0.85" />
+        </>
+      )}
+      {c.pattern === "pointed" && (
+        <ellipse cx="100" cy="116" rx="18" ry="14" fill={coat} opacity="0.25" />
+      )}
+
+      {/* 前髪(髪型) */}
+      <path
+        d={
+          c.hairStyle === "short"
+            ? "M48 100C46 56 74 40 100 40s54 16 52 60c-10-18-28-30-52-30S58 82 48 100z"
+            : "M44 112C40 54 70 36 100 36s60 18 56 76c-4-20-12-30-20-38-14 10-34 14-54 8-12 8-20 20-24 30z"
+        }
+        fill={coat}
+      />
+      {(c.hairStyle === "bob" || c.hairStyle === "twintail") && (
+        <>
+          <path d="M44 100c-2 22 0 38 8 48 4-14 4-32 2-48z" fill={coat} />
+          <path d="M156 100c2 22 0 38-8 48-4-14-4-32-2-48z" fill={coat} />
+        </>
+      )}
+      {c.hairStyle === "twintail" && (
+        <>
+          <circle cx="50" cy="84" r="6" fill={outfit} />
+          <circle cx="150" cy="84" r="6" fill={outfit} />
+        </>
+      )}
+
+      {/* キジトラの縞(前髪の上に重ねる) */}
+      {c.pattern === "tabby" && (
+        <g stroke={second} strokeWidth="4" strokeLinecap="round" opacity="0.85">
+          <path d="M92 46v10M100 44v12M108 46v10" />
+        </g>
+      )}
+
+      {/* 目 */}
+      <g>
+        <ellipse cx="78" cy="108" rx="9" ry="11" fill={eye} />
+        <ellipse cx="122" cy="108" rx="9" ry="11" fill={eye} />
+        <ellipse cx="78" cy="108" rx="4" ry="9" fill={INK} />
+        <ellipse cx="122" cy="108" rx="4" ry="9" fill={INK} />
+        <circle cx="81" cy="104" r="2.6" fill="#fff" />
+        <circle cx="125" cy="104" r="2.6" fill="#fff" />
+      </g>
+
+      {/* ほほ・鼻・口 */}
+      <ellipse cx="64" cy="124" rx="8" ry="5" fill="#f7a9a0" opacity="0.5" />
+      <ellipse cx="136" cy="124" rx="8" ry="5" fill="#f7a9a0" opacity="0.5" />
+      <path d="M96 122h8l-4 5z" fill="#e8806a" />
+      <path
+        d="M100 127c-1 6-8 8-12 4M100 127c1 6 8 8 12 4"
+        fill="none"
+        stroke={INK}
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
