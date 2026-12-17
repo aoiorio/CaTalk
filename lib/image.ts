@@ -1,16 +1,16 @@
 const MAX_SIDE = 768;
 
 export type ResizedImage = {
-  /** data URL(プレビュー表示用) */
+  /** data URL (for the preview) */
   dataUrl: string;
-  /** base64 本体(API送信用) */
+  /** base64 body (to send to the API) */
   base64: string;
   mediaType: "image/jpeg";
 };
 
 /**
- * 画像を縮小して JPEG に再エンコードする。
- * canvas を経由するため EXIF(撮影位置などのメタデータ)は破棄される。
+ * Downscales the image and re-encodes it as JPEG.
+ * Going through a canvas discards EXIF metadata such as the shooting location.
  */
 export async function resizeImage(file: File): Promise<ResizedImage> {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });

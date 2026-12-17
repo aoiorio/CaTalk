@@ -2,36 +2,36 @@ export type Contour = "rising" | "falling" | "flat" | "wavy";
 export type PitchBand = "low" | "mid" | "high";
 export type Loudness = "quiet" | "medium" | "loud";
 
-/** 録音から取り出す「鳴き声の特徴」。音声そのものはサーバーに送らず、これだけを送る */
+/** "Voice features" extracted from a recording. The audio itself never leaves the device; only these are sent. */
 export type VoiceFeatures = {
   durationSec: number;
-  /** 声が出ている時間の合計 */
+  /** Total time with sound. */
   voicedSec: number;
-  /** 鳴いた回数(短い途切れでつながった声は1回と数える) */
+  /** Number of calls (voices joined by short gaps count as one). */
   burstCount: number;
   longestBurstSec: number;
-  /** 声の高さの中央値(Hz)。判定できなければ null */
+  /** Median pitch in Hz, or null if it could not be determined. */
   pitchHz: number | null;
   pitchBand: PitchBand | null;
   contour: Contour | null;
   loudness: Loudness;
-  /** 声がほとんど検出できなかった */
+  /** Almost no voice was detected. */
   silent: boolean;
 };
 
 const FRAME_MS = 20;
-const MERGE_GAP_MS = 150; // これより短い途切れは同じ鳴き声とみなす
-const MIN_BURST_MS = 80; // これより短い物音は無視
+const MERGE_GAP_MS = 150; // gaps shorter than this are treated as the same call
+const MIN_BURST_MS = 80; // ignore noises shorter than this
 const PITCH_MIN_HZ = 150;
 const PITCH_MAX_HZ = 1200;
-const ABS_FLOOR = 0.012; // これ未満の音量は無音扱い
+const ABS_FLOOR = 0.012; // anything quieter than this counts as silence
 
 function round(n: number, digits = 2) {
   const f = 10 ** digits;
   return Math.round(n * f) / f;
 }
 
-/** 声の高さを自己相関で推定する。信頼できなければ null */
+/** Estimates pitch by autocorrelation. Returns null if it is not reliable. */
 function estimatePitch(frame: Float32Array, sampleRate: number): number | null {
   const minLag = Math.floor(sampleRate / PITCH_MAX_HZ);
   const maxLag = Math.min(Math.ceil(sampleRate / PITCH_MIN_HZ), frame.length - 1);
@@ -54,7 +54,7 @@ function estimatePitch(frame: Float32Array, sampleRate: number): number | null {
   }
   if (bestLag < 0 || best < 0.5) return null;
 
-  // 倍音を誤って拾わないよう、最大値に近い「最も短い」周期を優先する
+  // To avoid latching onto a harmonic, prefer the shortest period that is close to the maximum
   for (let lag = minLag; lag < bestLag; lag++) {
     const isPeak = corrs[lag] > corrs[lag - 1] && corrs[lag] >= corrs[lag + 1];
     if (isPeak && corrs[lag] > best * 0.9) {
@@ -77,7 +77,7 @@ function mean(values: number[]) {
 export function extractFeatures(samples: Float32Array, sampleRate: number): VoiceFeatures {
   const durationSec = samples.length / sampleRate;
 
-  // --- 音量の時間変化(フレームごとのRMS) ---
+  // --- Loudness over time (RMS per frame) ---
   const frameLen = Math.max(1, Math.round((sampleRate * FRAME_MS) / 1000));
   const frameCount = Math.floor(samples.length / frameLen);
   const rms: number[] = [];
@@ -101,11 +101,11 @@ export function extractFeatures(samples: Float32Array, sampleRate: number): Voic
   };
   if (maxRms < ABS_FLOOR) return silentResult;
 
-  // --- 声が出ている区間(バースト)を求める ---
+  // --- Find the stretches with sound (bursts) ---
   const threshold = Math.max(ABS_FLOOR, maxRms * 0.25);
   const voiced = rms.map((v) => v >= threshold);
 
-  const bursts: { start: number; end: number }[] = []; // フレーム番号 [start, end)
+  const bursts: { start: number; end: number }[] = []; // frame indices [start, end)
   for (let f = 0; f < voiced.length; f++) {
     if (!voiced[f]) continue;
     const last = bursts[bursts.length - 1];
@@ -119,10 +119,10 @@ export function extractFeatures(samples: Float32Array, sampleRate: number): Voic
   const voicedFrames = real.reduce((s, b) => s + (b.end - b.start), 0);
   const longestFrames = Math.max(...real.map((b) => b.end - b.start));
 
-  // --- 声の高さ(間引いてから自己相関) ---
+  // --- Pitch (decimate first, then autocorrelate) ---
   const decimate = Math.max(1, Math.round(sampleRate / 11025));
   const effRate = sampleRate / decimate;
-  const winLen = Math.round(effRate * 0.04); // 40ms 窓
+  const winLen = Math.round(effRate * 0.04); // 40 ms window
   const track: number[] = [];
   for (const b of real) {
     for (let f = b.start; f < b.end; f += 2) {

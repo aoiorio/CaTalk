@@ -3,7 +3,7 @@ import { extractFeatures } from "./features";
 
 const SR = 44100;
 
-/** 指定の区間(秒)に、周波数が freq(t) の正弦波を入れた合成波形をつくる */
+/** Builds a synthetic waveform with a sine wave of frequency freq(t) in the given time ranges (seconds). */
 function synth(
   totalSec: number,
   segments: { from: number; to: number; amp: number; freq: (t: number) => number }[],
@@ -21,19 +21,19 @@ function synth(
 }
 
 describe("extractFeatures", () => {
-  it("無音は silent になる", () => {
+  it("silence is reported as silent", () => {
     const f = extractFeatures(new Float32Array(SR * 2), SR);
     expect(f.silent).toBe(true);
     expect(f.burstCount).toBe(0);
     expect(f.pitchHz).toBeNull();
   });
 
-  it("小さな雑音だけなら silent になる", () => {
+  it("faint noise alone is reported as silent", () => {
     const noise = new Float32Array(SR * 2).map(() => (Math.random() - 0.5) * 0.01);
     expect(extractFeatures(noise, SR).silent).toBe(true);
   });
 
-  it("一回の鳴き声: 長さ・回数・高さを検出する", () => {
+  it("a single call: detects its length, count and pitch", () => {
     const f = extractFeatures(synth(3, [{ from: 0.5, to: 1.5, amp: 0.3, freq: () => 500 }]), SR);
     expect(f.silent).toBe(false);
     expect(f.burstCount).toBe(1);
@@ -45,7 +45,7 @@ describe("extractFeatures", () => {
     expect(f.contour).toBe("flat");
   });
 
-  it("間隔を空けた鳴き声を別々に数える", () => {
+  it("counts calls separated by gaps individually", () => {
     const f = extractFeatures(
       synth(4, [
         { from: 0.2, to: 0.6, amp: 0.3, freq: () => 700 },
@@ -58,7 +58,7 @@ describe("extractFeatures", () => {
     expect(f.pitchBand).toBe("high");
   });
 
-  it("短い途切れは一回の鳴き声として扱う", () => {
+  it("a short gap is treated as one call", () => {
     const f = extractFeatures(
       synth(2, [
         { from: 0.2, to: 0.6, amp: 0.3, freq: () => 400 },
@@ -69,7 +69,7 @@ describe("extractFeatures", () => {
     expect(f.burstCount).toBe(1);
   });
 
-  it("上がっていく声と下がっていく声を見分ける", () => {
+  it("tells rising from falling pitch", () => {
     const up = extractFeatures(
       synth(2, [{ from: 0.2, to: 1.4, amp: 0.3, freq: (t) => 400 + 300 * t }]),
       SR,
@@ -82,14 +82,14 @@ describe("extractFeatures", () => {
     expect(down.contour).toBe("falling");
   });
 
-  it("音量を quiet / loud に分類する", () => {
+  it("classifies loudness as quiet / loud", () => {
     const quiet = extractFeatures(synth(2, [{ from: 0.2, to: 1, amp: 0.04, freq: () => 500 }]), SR);
     const loud = extractFeatures(synth(2, [{ from: 0.2, to: 1, amp: 0.8, freq: () => 500 }]), SR);
     expect(quiet.loudness).toBe("quiet");
     expect(loud.loudness).toBe("loud");
   });
 
-  it("短すぎる物音は鳴き声に数えない", () => {
+  it("a noise that is too short is not counted as a call", () => {
     const f = extractFeatures(synth(2, [{ from: 0.5, to: 0.54, amp: 0.5, freq: () => 500 }]), SR);
     expect(f.silent).toBe(true);
   });

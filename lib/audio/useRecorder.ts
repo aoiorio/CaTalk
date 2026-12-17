@@ -8,15 +8,16 @@ export type RecorderStatus = "idle" | "starting" | "recording" | "processing";
 export type RecorderError = "mic_denied" | "unsupported" | "decode_failed" | null;
 
 type Options = {
-  /** 録音の最大時間(ms)。超えたら自動で止めて解析する */
+  /** Maximum recording time in ms. Recording stops and is analyzed automatically after this. */
   maxMs?: number;
-  onFeatures: (features: VoiceFeatures) => void;
+  /** `clip` is the raw recording, so the caller can offer to save it. It is never uploaded. */
+  onFeatures: (features: VoiceFeatures, clip: Blob) => void;
 };
 
 /**
- * マイク録音 → 特徴量抽出。
- * 録音データは端末内でだけ解析し、外には出さない。
- * level(0〜1)は MotionValue なので、再レンダリングなしで見た目に連動できる。
+ * Microphone recording -> feature extraction.
+ * The recording is analyzed on this device only and never leaves it.
+ * `level` (0 to 1) is a MotionValue, so visuals can follow it without re-rendering.
  */
 export function useRecorder({ maxMs = 8000, onFeatures }: Options) {
   const [status, setStatus] = useState<RecorderStatus>("idle");
@@ -66,7 +67,7 @@ export function useRecorder({ maxMs = 8000, onFeatures }: Options) {
     }
     setStatus("starting");
     try {
-      // 自動調整は切って、鳴き声の大きさ・高さをなるべく素直に取る
+      // Turn off automatic adjustments so loudness and pitch are captured as plainly as possible
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       });
@@ -85,7 +86,7 @@ export function useRecorder({ maxMs = 8000, onFeatures }: Options) {
         analyser.getFloatTimeDomainData(buf);
         let sum = 0;
         for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
-        // 見た目用に少し持ち上げてなめらかにする
+        // Boost a little and smooth it for the visuals
         const v = Math.min(1, Math.sqrt(sum / buf.length) * 6);
         level.set(level.get() * 0.7 + v * 0.3);
         rafRef.current = requestAnimationFrame(tick);
@@ -101,12 +102,12 @@ export function useRecorder({ maxMs = 8000, onFeatures }: Options) {
       recorder.onstop = async () => {
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType });
         try {
-          // 解析用にデコード(level 用の ctx は閉じるので、別の ctx を使う)
+          // Decode for analysis (the level meter's context gets closed, so use a separate one)
           const decodeCtx = new AudioCtx();
           const audio = await decodeCtx.decodeAudioData(await blob.arrayBuffer());
           decodeCtx.close().catch(() => {});
           const features = extractFeatures(audio.getChannelData(0), audio.sampleRate);
-          onFeaturesRef.current(features);
+          onFeaturesRef.current(features, blob);
         } catch {
           setError("decode_failed");
         } finally {

@@ -1,4 +1,4 @@
-// 簡易レート制限(インスタンス内のメモリ)。本番ではKV等に置き換える
+// Simple rate limit (in-memory, per instance). Replace with a KV store in production.
 const WINDOW_MS = 60_000;
 const hits = new Map<string, number[]>();
 

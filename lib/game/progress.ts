@@ -1,5 +1,5 @@
-import type { Speech } from "../schema";
-import type { SavedCat } from "../storage";
+import { cleanName, type Speech } from "../schema";
+import { VOICE_LIMIT, type SavedCat, type VoiceEntry } from "../storage";
 import { applyPet, applyTalk } from "./bond";
 import { newlyUnlocked, type Unlock } from "./unlocks";
 
@@ -9,13 +9,13 @@ export type Reward = {
   fromLevel: number;
   toLevel: number;
   unlocked: Unlock[];
-  /** この気分のカードを初めて手に入れた */
+  /** This is the first time they got this mood card. */
   newMood: boolean;
 };
 
 const LOG_LIMIT = 30;
 
-/** 会話が1回成立したときの更新(絆XP・会話ログ・図鑑) */
+/** Update applied when a conversation happens (bond XP, chat log, collection). */
 export function recordTalk(cat: SavedCat, speech: Speech, now: Date = new Date()) {
   const change = applyTalk(cat.bond, now);
   const prev = cat.moods[speech.mood];
@@ -43,7 +43,7 @@ export function recordTalk(cat: SavedCat, speech: Speech, now: Date = new Date()
   return { cat: next, result };
 }
 
-/** なでなで1回分 */
+/** One petting stroke. */
 export function recordPet(cat: SavedCat, now: Date = new Date()) {
   const change = applyPet(cat.bond, now);
   const result = {
@@ -57,4 +57,20 @@ export function recordPet(cat: SavedCat, now: Date = new Date()) {
 
 export function equip(cat: SavedCat, patch: Partial<SavedCat["equipped"]>): SavedCat {
   return { ...cat, equipped: { ...cat.equipped, ...patch } };
+}
+
+/** Renames the character. An empty or unusable name leaves the old one in place. */
+export function renameCat(cat: SavedCat, rawName: string): SavedCat {
+  const name = cleanName(rawName);
+  return name ? { ...cat, character: { ...cat.character, name } } : cat;
+}
+
+/** Adds a saved recording (newest first). Returns the ids of recordings pushed out by the limit. */
+export function addVoice(cat: SavedCat, entry: VoiceEntry) {
+  const all = [entry, ...cat.voices.filter((v) => v.id !== entry.id)];
+  return { cat: { ...cat, voices: all.slice(0, VOICE_LIMIT) }, dropped: all.slice(VOICE_LIMIT).map((v) => v.id) };
+}
+
+export function removeVoice(cat: SavedCat, id: string): SavedCat {
+  return { ...cat, voices: cat.voices.filter((v) => v.id !== id) };
 }

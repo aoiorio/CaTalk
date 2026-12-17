@@ -2,26 +2,29 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { BookHeart, Camera, CalendarCheck, Gift } from "lucide-react";
 import PawIcon from "@/components/PawIcon";
+import QuestList from "@/components/QuestList";
 import { currentStreak, levelFromXp, talkedToday } from "@/lib/game/bond";
+import { useLang } from "@/lib/i18n/useLang";
 import { parseCat, readRawCat, subscribeCat } from "@/lib/storage";
 
-const PRIMARY =
-  "flex w-full items-center justify-center gap-2 rounded-full bg-salmon-deep px-6 py-4 text-lg font-bold text-white shadow-[0_8px_20px_-8px_rgba(232,128,106,0.8)] transition active:scale-[0.98]";
+const PRIMARY = "btn-primary flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-lg font-bold";
 
-/** ホーム下部。保存済みの子がいれば、続きから遊べるようにする */
+/** Bottom of the home screen. If a cat is already saved, lets the player pick up where they left off. */
 export default function HomeActions() {
   const raw = useSyncExternalStore(subscribeCat, readRawCat, () => undefined);
+  const { t } = useLang();
   const cat = useMemo(() => (raw === undefined ? undefined : parseCat(raw)), [raw]);
 
   if (!cat) {
     return (
       <div className="flex w-full flex-col items-center gap-3">
         <Link href="/meet" className={PRIMARY}>
-          <PawIcon className="size-5" />
-          うちの子に会う
+          <Camera className="size-5" />
+          {t("common.meetYourCat")}
         </Link>
-        <p className="text-xs text-cocoa-soft">※ 猫語の翻訳はエンタメです。楽しんでね。</p>
+        <p className="text-xs text-cocoa-soft">{t("common.disclaimer")}</p>
       </div>
     );
   }
@@ -30,31 +33,40 @@ export default function HomeActions() {
   const streak = currentStreak(cat.bond);
 
   return (
-    <div className="flex w-full flex-col items-center gap-3">
-      <div className="w-full rounded-2xl bg-white px-4 py-3 text-sm shadow-sm">
+    <div className="flex w-full flex-col items-center gap-4">
+      <div className="surface w-full px-4 py-3 text-sm">
         <div className="flex items-center justify-between">
           <span className="font-bold">
-            {cat.character.name} ・ Lv.{levelFromXp(cat.bond.xp)}
+            {cat.character.name} · Lv.{levelFromXp(cat.bond.xp)}
           </span>
-          <span className="text-xs text-cocoa-soft">連続 {streak} 日</span>
+          <span className="inline-flex items-center gap-1 text-xs text-cocoa-soft">
+            <CalendarCheck className="size-3.5" />
+            {t("common.streak", { n: streak })}
+          </span>
         </div>
-        <p className="mt-1 text-xs text-cocoa-soft">
-          {done ? "✓ 今日のボーナスはもらったよ" : "🎁 今日のはじめての会話でボーナスがもらえるよ"}
+        <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-cocoa-soft">
+          <Gift className="size-3.5 text-salmon-deep" />
+          {done ? t("home.bonusDone") : t("home.bonusTodo")}
         </p>
+        <div className="mt-3 border-t border-cocoa/5 pt-3">
+          <p className="mb-2 text-xs font-bold text-cocoa-soft">{t("quest.title")}</p>
+          <QuestList cat={cat} compact />
+        </div>
       </div>
-      <Link href="/talk" className={PRIMARY}>
-        <PawIcon className="size-5" />
-        {cat.character.name}と話す
+      <div className="flex w-full items-center gap-3">
+        <Link href="/talk" className={PRIMARY}>
+          <PawIcon className="size-5" />
+          {t("common.talkTo", { name: cat.character.name })}
+        </Link>
+        <Link href="/collection" aria-label={t("common.collection")} title={t("common.collection")} className="btn-soft grid size-14 shrink-0 place-items-center rounded-full text-salmon-deep">
+          <BookHeart className="size-6" />
+        </Link>
+      </div>
+      <Link href="/meet" className="inline-flex items-center gap-1.5 text-xs text-cocoa-soft underline underline-offset-4">
+        <Camera className="size-3.5" />
+        {t("home.meetNew")}
       </Link>
-      <div className="flex w-full gap-3">
-        <Link href="/collection" className="flex-1 rounded-full bg-milk py-3 text-center text-sm font-bold">
-          ずかん
-        </Link>
-        <Link href="/meet" className="flex-1 rounded-full bg-milk py-3 text-center text-sm font-bold">
-          新しい子に会う
-        </Link>
-      </div>
-      <p className="text-xs text-cocoa-soft">※ 猫語の翻訳はエンタメです。楽しんでね。</p>
+      <p className="text-xs text-cocoa-soft">{t("common.disclaimer")}</p>
     </div>
   );
 }
