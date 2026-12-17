@@ -33,6 +33,11 @@ export async function POST(request: Request) {
     ) {
       return error("no_api_key", 503);
     }
+    // 残高不足など、こちらでは直せない設定上の問題。利用者にはデモ表示で案内する
+    if (e instanceof Anthropic.BadRequestError && /credit balance/i.test(e.message)) {
+      console.error("Anthropic API unavailable: credit balance too low");
+      return error("ai_unavailable", 503);
+    }
     if (e instanceof Anthropic.RateLimitError) return error("upstream_busy", 503);
     if (e instanceof Anthropic.APIConnectionError) return error("upstream_unreachable", 502);
     console.error("speech generation failed", e);

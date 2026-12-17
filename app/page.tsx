@@ -1,4 +1,4 @@
-import Link from "next/link";
+import HomeActions from "@/components/HomeActions";
 import PawIcon from "@/components/PawIcon";
 
 export default function Home() {
@@ -33,18 +33,7 @@ export default function Home() {
         </p>
       </section>
 
-      <div className="flex w-full flex-col items-center gap-3">
-        <Link
-          href="/meet"
-          className="flex w-full items-center justify-center gap-2 rounded-full bg-salmon-deep px-6 py-4 text-lg font-bold text-white shadow-[0_8px_20px_-8px_rgba(232,128,106,0.8)] transition active:scale-[0.98]"
-        >
-          <PawIcon className="size-5" />
-          うちの子に会う
-        </Link>
-        <p className="text-xs text-cocoa-soft">
-          ※ 猫語の翻訳はエンタメです。楽しんでね。
-        </p>
-      </div>
+      <HomeActions />
     </main>
   );
 }
