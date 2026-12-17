@@ -18,7 +18,7 @@
   --color-salmon: var(--salmon);
   --color-salmon-deep: var(--salmon-deep);
   --color-butter: var(--butter);
-  --font-sans: var(--font-maru), ui-rounded, system-ui, sans-serif;
+  --font-sans: var(--font-rounded), ui-rounded, system-ui, sans-serif;
   --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -33,7 +33,7 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* ゆっくり揺れるしっぽ・呼吸のようなモーション */
+/* Slow tail sway and a breathing-like motion */
 @keyframes sway {
   0%, 100% { transform: rotate(-6deg); }
   50% { transform: rotate(8deg); }

@@ -35,9 +35,9 @@ export default function CollectionPage() {
     return (
       <main className="flex flex-1 flex-col items-center justify-center gap-6 px-6 text-center">
         <PawIcon className="size-16 text-salmon" />
-        <p className="leading-relaxed">ずかんはまだ空っぽです。<br />まずは、うちの子に会いにいこう。</p>
+        <p className="leading-relaxed">Your collection is empty.<br />Go meet your cat first.</p>
         <Link href="/meet" className="rounded-full bg-salmon-deep px-8 py-4 font-bold text-white">
-          うちの子に会う
+          Meet your cat
         </Link>
       </main>
     );
@@ -54,13 +54,13 @@ export default function CollectionPage() {
     <main className="flex flex-1 flex-col gap-8 px-6 pb-12 pt-6">
       <header className="flex items-center justify-between">
         <Link href="/talk" className="text-sm text-cocoa-soft">
-          ← 話す
+          ← Talk
         </Link>
-        <span className="font-bold">ずかん</span>
+        <span className="font-bold">Collection</span>
         <span className="w-12" />
       </header>
 
-      {/* ヒーロー */}
+      {/* Hero */}
       <section className="flex flex-col items-center gap-4">
         <div className="rounded-full p-4" style={{ background: BACKGROUNDS[cat.equipped.background].css }}>
           <CharacterAvatar character={cat.character} accessory={cat.equipped.accessory} className="h-52 w-44" />
@@ -70,13 +70,13 @@ export default function CollectionPage() {
           <BondBar xp={cat.bond.xp} />
         </div>
         <p className="text-xs text-cocoa-soft">
-          おしゃべり {cat.bond.talks} 回 ・ 連続 {streak} 日 ・ カード {found}/{MOODS.length}
+          {cat.bond.talks} chats · {streak}-day streak · {found}/{MOODS.length} cards
         </p>
       </section>
 
-      {/* ことばカード */}
+      {/* Mood cards */}
       <section>
-        <h2 className="mb-3 font-bold">ことばカード</h2>
+        <h2 className="mb-3 font-bold">Mood cards</h2>
         <div className="grid grid-cols-2 gap-3">
           {MOODS.map((m, i) => {
             const entry = cat.moods[m];
@@ -96,7 +96,7 @@ export default function CollectionPage() {
                   {entry && <span className="text-[0.7rem] text-cocoa-soft">×{entry.count}</span>}
                 </div>
                 <p className="mt-2 min-h-10 text-xs leading-relaxed text-cocoa-soft">
-                  {entry ? `「${entry.line}」` : "まだ出会っていない気分"}
+                  {entry ? `“${entry.line}”` : "A mood you haven't met yet"}
                 </p>
               </motion.div>
             );
@@ -104,11 +104,11 @@ export default function CollectionPage() {
         </div>
       </section>
 
-      {/* ごほうび・着せ替え */}
+      {/* Rewards and dress-up */}
       <section>
-        <h2 className="mb-3 font-bold">ごほうび</h2>
+        <h2 className="mb-3 font-bold">Rewards</h2>
 
-        <p className="mb-2 text-xs text-cocoa-soft">アクセサリー</p>
+        <p className="mb-2 text-xs text-cocoa-soft">Accessories</p>
         <div className="mb-5 flex flex-wrap gap-2">
           <Chip active={cat.equipped.accessory === "none"} onClick={() => setAccessory("none")}>
             {ACCESSORY_NAMES.none}
@@ -125,7 +125,7 @@ export default function CollectionPage() {
           ))}
         </div>
 
-        <p className="mb-2 text-xs text-cocoa-soft">はいけい</p>
+        <p className="mb-2 text-xs text-cocoa-soft">Backgrounds</p>
         <div className="flex flex-wrap gap-2">
           <Chip active={cat.equipped.background === "milk"} onClick={() => setBackground("milk")}>
             {BACKGROUNDS.milk.name}
@@ -143,18 +143,18 @@ export default function CollectionPage() {
         </div>
       </section>
 
-      {/* さいきんのおしゃべり */}
+      {/* Recent chats */}
       <section>
-        <h2 className="mb-3 font-bold">さいきんのおしゃべり</h2>
+        <h2 className="mb-3 font-bold">Recent chats</h2>
         {cat.log.length === 0 ? (
-          <p className="text-sm text-cocoa-soft">まだおしゃべりしていません。</p>
+          <p className="text-sm text-cocoa-soft">No chats yet.</p>
         ) : (
           <ul className="space-y-2">
             {cat.log.slice(0, 10).map((e) => (
               <li key={e.at} className="rounded-2xl bg-white px-4 py-3 text-sm shadow-sm">
-                <p className="leading-relaxed">「{e.line}」</p>
+                <p className="leading-relaxed">“{e.line}”</p>
                 <p className="mt-1 text-[0.7rem] text-cocoa-soft">
-                  {MOOD_LABEL[e.mood].emoji} {e.meaning} ・ {formatDate(e.at)}
+                  {MOOD_LABEL[e.mood].emoji} {e.meaning} · {formatDate(e.at)}
                 </p>
               </li>
             ))}
@@ -172,7 +172,7 @@ function Chip({
   children,
 }: {
   active: boolean;
-  /** 未解放のとき、解放に必要なレベル */
+  /** When locked: the level needed to unlock it */
   locked?: number;
   onClick: () => void;
   children: React.ReactNode;

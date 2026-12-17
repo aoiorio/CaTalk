@@ -4,14 +4,14 @@ import { motion } from "framer-motion";
 import type { Speech } from "@/lib/schema";
 
 export const MOOD_LABEL: Record<Speech["mood"], { emoji: string; text: string }> = {
-  happy: { emoji: "😺", text: "ごきげん" },
-  sleepy: { emoji: "😴", text: "ねむい" },
-  hungry: { emoji: "🍙", text: "おなかすいた" },
-  annoyed: { emoji: "😾", text: "ぷんぷん" },
-  playful: { emoji: "🧶", text: "あそびたい" },
-  curious: { emoji: "👀", text: "きになる" },
-  lonely: { emoji: "🥺", text: "さみしい" },
-  proud: { emoji: "😼", text: "どや顔" },
+  happy: { emoji: "😺", text: "Happy" },
+  sleepy: { emoji: "😴", text: "Sleepy" },
+  hungry: { emoji: "🍙", text: "Hungry" },
+  annoyed: { emoji: "😾", text: "Grumpy" },
+  playful: { emoji: "🧶", text: "Playful" },
+  curious: { emoji: "👀", text: "Curious" },
+  lonely: { emoji: "🥺", text: "Lonely" },
+  proud: { emoji: "😼", text: "Proud" },
 };
 
 type Props = {
@@ -19,10 +19,10 @@ type Props = {
   demo?: boolean;
 };
 
-/** セリフを一文字ずつ出す吹き出し。読み上げ用に全文は aria-label に持たせる */
+/** A speech bubble that types out the line word by word. The full text goes in aria-label for screen readers. */
 export default function SpeechBubble({ speech, demo }: Props) {
   const mood = MOOD_LABEL[speech.mood];
-  const chars = Array.from(speech.line);
+  const words = speech.line.split(" ");
 
   return (
     <motion.div
@@ -33,26 +33,27 @@ export default function SpeechBubble({ speech, demo }: Props) {
     >
       <span className="absolute -top-2 left-1/2 size-4 -translate-x-1/2 rotate-45 bg-white" />
       <p className="relative leading-relaxed" aria-label={speech.line}>
-        「
-        {chars.map((ch, i) => (
+        “
+        {words.map((w, i) => (
           <motion.span
             key={i}
             aria-hidden
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ delay: 0.15 + i * 0.03, duration: 0.08 }}
+            transition={{ delay: 0.15 + i * 0.07, duration: 0.12 }}
           >
-            {ch}
+            {w}
+            {i < words.length - 1 ? " " : ""}
           </motion.span>
         ))}
-        」
+        ”
       </p>
       <div className="relative mt-3 flex flex-wrap items-center gap-2 text-xs text-cocoa-soft">
         <span className="rounded-full bg-milk px-2.5 py-1">
           {mood.emoji} {mood.text}
         </span>
-        <span>ほんとうは「{speech.meaning}」</span>
-        {demo && <span className="rounded-full bg-butter/60 px-2 py-0.5">デモ</span>}
+        <span>What they really mean: “{speech.meaning}”</span>
+        {demo && <span className="rounded-full bg-butter/60 px-2 py-0.5">Demo</span>}
       </div>
     </motion.div>
   );

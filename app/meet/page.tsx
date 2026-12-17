@@ -17,13 +17,13 @@ type Phase =
   | { name: "error"; photo: ResizedImage | null; message: string };
 
 const ERROR_MESSAGES: Record<string, string> = {
-  rate_limited: "ちょっと混み合っています。少し待ってからもう一度ためしてね。",
-  no_api_key: "AIの設定がまだ済んでいません。デモのキャラでお試しできます。",
-  ai_unavailable: "いまAIが使えない状態です。デモのキャラでお試しできます。",
-  image_too_large: "写真が大きすぎました。別の写真でためしてね。",
-  upstream_busy: "AIが混み合っています。少し待ってからもう一度ためしてね。",
-  upstream_unreachable: "うまくつながりませんでした。電波のよいところでもう一度。",
-  refusal: "この写真ではキャラを作れませんでした。別の写真でためしてね。",
+  rate_limited: "It's a bit busy right now. Please wait a moment and try again.",
+  no_api_key: "The AI isn't set up yet. You can try a demo character instead.",
+  ai_unavailable: "The AI is unavailable right now. You can try a demo character instead.",
+  image_too_large: "That photo is too large. Please try a different one.",
+  upstream_busy: "The AI is busy. Please wait a moment and try again.",
+  upstream_unreachable: "Couldn't connect. Please try again with a better signal.",
+  refusal: "We couldn't make a character from this photo. Please try a different one.",
 };
 
 export default function MeetPage() {
@@ -38,7 +38,7 @@ export default function MeetPage() {
     try {
       photo = await resizeImage(file);
     } catch {
-      setPhase({ name: "error", photo: null, message: "写真を読み込めませんでした。別の写真でためしてね。" });
+      setPhase({ name: "error", photo: null, message: "Couldn't read that photo. Please try a different one." });
       return;
     }
     setPhase({ name: "analyzing", photo });
@@ -54,7 +54,7 @@ export default function MeetPage() {
         setPhase({
           name: "error",
           photo,
-          message: ERROR_MESSAGES[data.error] ?? "うまく生まれてこられませんでした。もう一度ためしてね。",
+          message: ERROR_MESSAGES[data.error] ?? "Your character couldn't be born. Please try again.",
         });
         return;
       }
@@ -75,7 +75,7 @@ export default function MeetPage() {
     <main className="flex flex-1 flex-col px-6 pb-10 pt-6">
       <header className="flex items-center justify-between">
         <Link href="/" className="text-sm text-cocoa-soft">
-          ← もどる
+          ← Back
         </Link>
         <span className="text-sm tracking-[0.3em] text-cocoa-soft">CaTalk</span>
         <span className="w-12" />
@@ -94,11 +94,11 @@ export default function MeetPage() {
               <PawIcon className="size-20 text-salmon" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold">うちの子の写真を撮ろう</h1>
+              <h1 className="text-2xl font-bold">Take a photo of your cat</h1>
               <p className="mt-3 text-sm leading-relaxed text-cocoa-soft">
-                顔がよく見える写真だと、
+                A photo where the face is clearly visible
                 <br />
-                より「らしさ」のあるキャラが生まれます。
+                makes a character that feels more like them.
               </p>
             </div>
 
@@ -108,24 +108,24 @@ export default function MeetPage() {
                 className="flex w-full items-center justify-center gap-2 rounded-full bg-salmon-deep px-6 py-4 text-lg font-bold text-white shadow-[0_8px_20px_-8px_rgba(232,128,106,0.8)] transition active:scale-[0.98]"
               >
                 <PawIcon className="size-5" />
-                写真を撮る
+                Take a photo
               </button>
               <button
                 onClick={() => libraryRef.current?.click()}
                 className="w-full rounded-full bg-milk px-6 py-4 font-bold text-cocoa transition active:scale-[0.98]"
               >
-                アルバムから選ぶ
+                Choose from library
               </button>
             </div>
             {hasCat && (
               <p className="rounded-2xl bg-butter/40 px-4 py-2 text-xs leading-relaxed">
-                新しい子を迎えると、今の子の絆とずかんはリセットされます。
+                Meeting a new cat resets your current cat&rsquo;s bond and collection.
               </p>
             )}
             <p className="text-xs leading-relaxed text-cocoa-soft">
-              写真は縮小してキャラ作りにだけ使い、
+              Your photo is downscaled and used only to create the character.
               <br />
-              サーバーには保存されません。
+              This app doesn&rsquo;t store it on a server.
             </p>
 
             <input
@@ -164,7 +164,7 @@ export default function MeetPage() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={phase.photo.dataUrl}
-                alt="撮影した猫の写真"
+                alt="The photo of your cat"
                 className="size-52 rounded-[2.5rem] object-cover shadow-lg"
               />
               {[0, 1, 2].map((i) => (
@@ -180,8 +180,8 @@ export default function MeetPage() {
               ))}
             </div>
             <div>
-              <p className="text-lg font-bold">この子のことを、じっと見ています…</p>
-              <p className="mt-2 text-sm text-cocoa-soft">毛色、目の色、雰囲気を読み取り中</p>
+              <p className="text-lg font-bold">Studying your cat very carefully…</p>
+              <p className="mt-2 text-sm text-cocoa-soft">Reading the coat, eye color and vibe</p>
             </div>
           </motion.section>
         )}
@@ -212,7 +212,7 @@ export default function MeetPage() {
                 className="relative mt-5 max-w-[19rem] rounded-3xl bg-white px-5 py-4 text-left shadow-sm"
               >
                 <span className="absolute -top-2 left-1/2 size-4 -translate-x-1/2 rotate-45 bg-white" />
-                <p className="relative leading-relaxed">「{phase.character.greeting}」</p>
+                <p className="relative leading-relaxed">“{phase.character.greeting}”</p>
               </motion.div>
             </div>
 
@@ -224,17 +224,17 @@ export default function MeetPage() {
             >
               <h2 className="text-2xl font-bold">{phase.character.name}</h2>
               <p className="mt-1 text-sm text-cocoa-soft">
-                {phase.character.personality} ・ 口ぐせ「{phase.character.catchphrase}」
+                {phase.character.personality} · Catchphrase: “{phase.character.catchphrase}”
               </p>
               <Link
                 href="/talk"
                 className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-salmon-deep px-6 py-4 text-lg font-bold text-white shadow-[0_8px_20px_-8px_rgba(232,128,106,0.8)] transition active:scale-[0.98]"
               >
                 <PawIcon className="size-5" />
-                {phase.character.name}と話す
+                Talk to {phase.character.name}
               </Link>
               <button onClick={reset} className="mt-4 text-sm text-cocoa-soft underline underline-offset-4">
-                別の写真でやり直す
+                Try a different photo
               </button>
             </motion.div>
           </motion.section>
@@ -256,13 +256,13 @@ export default function MeetPage() {
                 onClick={reset}
                 className="w-full rounded-full bg-salmon-deep px-6 py-4 font-bold text-white transition active:scale-[0.98]"
               >
-                もう一度ためす
+                Try again
               </button>
               <button
                 onClick={() => reveal(MOCK_CHARACTER, phase.photo)}
                 className="w-full rounded-full bg-milk px-6 py-4 font-bold text-cocoa transition active:scale-[0.98]"
               >
-                デモのキャラで試す
+                Try a demo character
               </button>
             </div>
           </motion.section>

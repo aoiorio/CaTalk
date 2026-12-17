@@ -4,7 +4,7 @@ import PawIcon from "@/components/PawIcon";
 export default function Home() {
   return (
     <main className="relative flex flex-1 flex-col items-center justify-between px-6 pb-10 pt-14">
-      {/* やわらかい背景のぼかし */}
+      {/* Soft background blur */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-gradient-to-b from-milk to-transparent"
@@ -13,9 +13,9 @@ export default function Home() {
       <header className="text-center">
         <p className="text-sm tracking-[0.3em] text-cocoa-soft">CaTalk</p>
         <h1 className="mt-3 text-[1.7rem] font-bold leading-snug">
-          うちの子の声が、
+          Your cat&rsquo;s voice,
           <br />
-          ひとの言葉になる。
+          in human words.
         </h1>
       </header>
 
@@ -23,13 +23,13 @@ export default function Home() {
         <div className="animate-breathe relative grid size-48 place-items-center rounded-full bg-milk">
           <PawIcon className="size-24 text-salmon" />
           <span className="absolute -right-2 top-6 rounded-2xl rounded-bl-sm bg-white px-3 py-1.5 text-sm shadow-sm">
-            にゃ〜?
+            Mew?
           </span>
         </div>
         <p className="max-w-[18rem] text-center text-sm leading-relaxed text-cocoa-soft">
-          写真を撮ると、その子をイメージしたキャラクターが誕生。
+          Snap a photo and a character inspired by your cat is born.
           <br />
-          鳴き声を聞かせると、おしゃべりを始めます。
+          Play a meow and they chat back, or tell them something and hear it in cat.
         </p>
       </section>
 
