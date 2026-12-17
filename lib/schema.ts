@@ -48,3 +48,48 @@ export function sanitizeCharacter(c: Character): Character {
     outfitColor: hex(c.outfitColor, "#f4a28c"),
   };
 }
+
+// ---- 会話(鳴き声 → セリフ) ----
+
+export const MOODS = [
+  "happy",
+  "sleepy",
+  "hungry",
+  "annoyed",
+  "playful",
+  "curious",
+  "lonely",
+  "proud",
+] as const;
+
+/** Claude が返すセリフ */
+export const SpeechSchema = z.object({
+  line: z.string().describe("キャラのセリフ。1〜2文、80文字以内。口調・一人称を守る"),
+  mood: z.enum(MOODS).describe("セリフから読み取れる気分"),
+  meaning: z
+    .string()
+    .describe("猫が本当に言いたかったことを一言で(例: ごはんまだ?)。30文字以内"),
+});
+export type Speech = z.infer<typeof SpeechSchema>;
+
+/** ブラウザから送られる鳴き声の特徴量(サーバー側でも形を検証する) */
+export const VoiceFeaturesSchema = z.object({
+  durationSec: z.number().min(0).max(30),
+  voicedSec: z.number().min(0).max(30),
+  burstCount: z.number().int().min(0).max(50),
+  longestBurstSec: z.number().min(0).max(30),
+  pitchHz: z.number().min(50).max(2000).nullable(),
+  pitchBand: z.enum(["low", "mid", "high"]).nullable(),
+  contour: z.enum(["rising", "falling", "flat", "wavy"]).nullable(),
+  loudness: z.enum(["quiet", "medium", "loud"]),
+  silent: z.boolean(),
+});
+
+export const SpeakRequestSchema = z.object({
+  character: CharacterSchema,
+  features: VoiceFeaturesSchema,
+  bondLevel: z.number().int().min(1).max(99).default(1),
+  /** 直近のセリフ(同じことを繰り返さないため)。最大3件 */
+  recent: z.array(z.string().max(200)).max(3).default([]),
+});
+export type SpeakRequest = z.infer<typeof SpeakRequestSchema>;

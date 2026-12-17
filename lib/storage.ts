@@ -30,3 +30,25 @@ export function loadCat(): SavedCat | null {
     return null;
   }
 }
+
+/** 保存済みの生データ(useSyncExternalStore 用) */
+export function readRawCat(): string | null {
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function parseCat(raw: string | null): SavedCat | null {
+  try {
+    return raw ? (JSON.parse(raw) as SavedCat) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function subscribeCat(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
+}
