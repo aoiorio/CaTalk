@@ -333,7 +333,9 @@ export default function TalkPage() {
         ))}
       </div>
 
-      <section className="flex flex-1 flex-col items-center justify-center gap-4">
+      {/* Stage and controls sit together, centred in the space under the tabs */}
+      <div className="flex flex-1 flex-col justify-center gap-5 pt-10">
+      <section className="flex flex-col items-center gap-5">
         <div className="relative grid place-items-center">
           <motion.div
             aria-hidden
@@ -364,7 +366,7 @@ export default function TalkPage() {
 
         <ToyShelf tells={cat.stats.tells} />
 
-        <div className="min-h-32 w-full max-w-[20rem]" aria-live="polite">
+        <div className={`w-full max-w-[20rem] ${mode === "tell" ? "min-h-24" : "min-h-8"}`} aria-live="polite">
           <AnimatePresence mode="wait">
             {reply?.kind === "speech" && (
               <SpeechBubble
@@ -495,6 +497,8 @@ export default function TalkPage() {
           </p>
         </form>
       )}
+
+      </div>
 
       <RewardToasts toasts={toasts} />
       <AnimatePresence>
