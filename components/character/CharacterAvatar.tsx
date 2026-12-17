@@ -1,7 +1,9 @@
+import type { AccessoryId } from "@/lib/game/unlocks";
 import type { Character } from "@/lib/schema";
 
 type Props = {
   character: Character;
+  accessory?: AccessoryId;
   className?: string;
 };
 
@@ -9,7 +11,7 @@ const SKIN = "#fde3cf";
 const INK = "#5b4636";
 
 /** パラメータ駆動で組み立てる、猫耳としっぽ付きのキャラクター */
-export default function CharacterAvatar({ character: c, className }: Props) {
+export default function CharacterAvatar({ character: c, accessory = "none", className }: Props) {
   const { coatColor: coat, secondaryColor: second, eyeColor: eye, outfitColor: outfit } = c;
 
   return (
@@ -93,6 +95,40 @@ export default function CharacterAvatar({ character: c, className }: Props) {
       {c.pattern === "tabby" && (
         <g stroke={second} strokeWidth="4" strokeLinecap="round" opacity="0.85">
           <path d="M92 46v10M100 44v12M108 46v10" />
+        </g>
+      )}
+
+      {/* アクセサリー(絆レベルで解放) */}
+      {accessory === "ribbon" && (
+        <g transform="translate(138 52)">
+          <path d="M0 0-16-10v20z" fill="#e8806a" />
+          <path d="M0 0 16-10v20z" fill="#e8806a" />
+          <circle r="5" fill="#f4a28c" />
+        </g>
+      )}
+      {accessory === "bell" && (
+        <g>
+          <path d="M80 164Q100 178 120 164" fill="none" stroke="#e8806a" strokeWidth="6" strokeLinecap="round" />
+          <circle cx="100" cy="176" r="6" fill="#f7d98b" stroke="#d9b45a" strokeWidth="1.5" />
+          <path d="M97 177h6" stroke="#d9b45a" strokeWidth="1.5" strokeLinecap="round" />
+        </g>
+      )}
+      {accessory === "flower" && (
+        <g>
+          {[
+            [66, 58, "#f4a28c"],
+            [82, 46, "#f7d98b"],
+            [100, 41, "#ffffff"],
+            [118, 46, "#f7d98b"],
+            [134, 58, "#f4a28c"],
+          ].map(([x, y, color], i) => (
+            <g key={i} transform={`translate(${x} ${y})`}>
+              {[0, 72, 144, 216, 288].map((a) => (
+                <circle key={a} cx="0" cy="-4.5" r="3.4" fill={color as string} transform={`rotate(${a})`} />
+              ))}
+              <circle r="2.2" fill="#e8a838" />
+            </g>
+          ))}
         </g>
       )}
 

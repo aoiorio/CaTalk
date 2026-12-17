@@ -2,15 +2,19 @@
 
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion, useTransform } from "framer-motion";
+import { AnimatePresence, motion, useTransform, type PanInfo } from "framer-motion";
+import BondBar from "@/components/BondBar";
 import PawIcon from "@/components/PawIcon";
 import SpeechBubble from "@/components/SpeechBubble";
 import CharacterAvatar from "@/components/character/CharacterAvatar";
 import type { VoiceFeatures } from "@/lib/audio/features";
 import { useRecorder, type RecorderError } from "@/lib/audio/useRecorder";
 import { demoSpeech } from "@/lib/demoLine";
+import { levelFromXp } from "@/lib/game/bond";
+import { recordPet, recordTalk, type Reward } from "@/lib/game/progress";
+import { BACKGROUNDS } from "@/lib/game/unlocks";
 import type { Speech } from "@/lib/schema";
-import { parseCat, readRawCat, subscribeCat } from "@/lib/storage";
+import { parseCat, readRawCat, subscribeCat, updateCat } from "@/lib/storage";
 
 type Reply =
   | { kind: "speech"; speech: Speech; demo: boolean }
@@ -35,7 +39,11 @@ export default function TalkPage() {
   const cat = useMemo(() => (raw === undefined ? undefined : parseCat(raw)), [raw]);
   const [reply, setReply] = useState<Reply | null>(null);
   const [thinking, setThinking] = useState(false);
+  const [reward, setReward] = useState<Reward | null>(null);
+  const [petBurst, setPetBurst] = useState(0);
+  const [levelUp, setLevelUp] = useState<Pick<Reward, "toLevel" | "unlocked"> | null>(null);
   const recent = useRef<string[]>([]);
+  const petDistance = useRef(0);
 
   const handleFeatures = useCallback(
     async (features: VoiceFeatures) => {
@@ -46,6 +54,7 @@ export default function TalkPage() {
       }
       setThinking(true);
       setReply(null);
+      setReward(null);
       try {
         const res = await fetch("/api/speak", {
           method: "POST",
@@ -53,17 +62,29 @@ export default function TalkPage() {
           body: JSON.stringify({
             character: cat.character,
             features,
-            bondLevel: 1, // 絆レベルはフェーズ4で接続
+            bondLevel: levelFromXp(cat.bond.xp),
             recent: recent.current,
           }),
         });
         const data = await res.json().catch(() => ({}));
+        let speech: Speech | null = null;
+        let demo = false;
         if (res.ok) {
-          recent.current = [...recent.current, data.speech.line].slice(-3);
-          setReply({ kind: "speech", speech: data.speech, demo: false });
-        } else if (data.error === "no_api_key") {
+          speech = data.speech as Speech;
+        } else if (data.error === "no_api_key" || data.error === "ai_unavailable") {
           // AI未設定でも遊べるようにルールベースで返す
-          setReply({ kind: "speech", speech: demoSpeech(cat.character, features), demo: true });
+          speech = demoSpeech(cat.character, features);
+          demo = true;
+        }
+        if (speech) {
+          const spoken = speech;
+          recent.current = [...recent.current, spoken.line].slice(-3);
+          setReply({ kind: "speech", speech: spoken, demo });
+          const r = updateCat((c) => recordTalk(c, spoken));
+          if (r) {
+            setReward(r);
+            if (r.toLevel > r.fromLevel) setLevelUp({ toLevel: r.toLevel, unlocked: r.unlocked });
+          }
         } else {
           setReply({
             kind: "notice",
@@ -86,6 +107,18 @@ export default function TalkPage() {
   const avatarLift = useTransform(level, [0, 1], [0, -8]);
   const rippleScale = useTransform(level, [0, 1], [1, 1.6]);
   const rippleOpacity = useTransform(level, [0, 1], [0.15, 0.45]);
+
+  // なでなで: アバターの上でなぞると、少しずつ絆がたまる(1日10まで)
+  const handlePan = (_: PointerEvent, info: PanInfo) => {
+    petDistance.current += Math.hypot(info.delta.x, info.delta.y);
+    if (petDistance.current < 350) return;
+    petDistance.current = 0;
+    const r = updateCat((c) => recordPet(c));
+    if (r && r.gained > 0) {
+      setPetBurst((n) => n + 1);
+      if (r.toLevel > r.fromLevel) setLevelUp({ toLevel: r.toLevel, unlocked: r.unlocked });
+    }
+  };
 
   if (cat === undefined) return <main className="flex-1" />;
 
@@ -118,8 +151,13 @@ export default function TalkPage() {
           )}
           <span className="font-bold">{character.name}</span>
         </div>
-        <span className="w-14" />
+        <Link href="/collection" className="w-14 text-right text-sm text-cocoa-soft">
+          ずかん
+        </Link>
       </header>
+      <div className="mt-4">
+        <BondBar xp={cat.bond.xp} />
+      </div>
 
       <section className="flex flex-1 flex-col items-center justify-center gap-4">
         <div className="relative grid place-items-center">
@@ -129,11 +167,24 @@ export default function TalkPage() {
             className="absolute size-56 rounded-full bg-salmon"
           />
           <motion.div
-            style={{ scale: avatarScale, y: avatarLift }}
-            className="relative rounded-full bg-milk p-4"
+            style={{ scale: avatarScale, y: avatarLift, background: BACKGROUNDS[cat.equipped.background].css }}
+            onPan={handlePan}
+            className="relative touch-none rounded-full p-4"
           >
-            <CharacterAvatar character={character} className="h-56 w-48" />
+            <CharacterAvatar character={character} accessory={cat.equipped.accessory} className="h-56 w-48" />
           </motion.div>
+          {petBurst > 0 && (
+            <motion.span
+              key={petBurst}
+              aria-hidden
+              initial={{ opacity: 1, y: 0, scale: 0.8 }}
+              animate={{ opacity: 0, y: -50, scale: 1.2 }}
+              transition={{ duration: 0.9 }}
+              className="pointer-events-none absolute -top-2 text-2xl"
+            >
+              ❤
+            </motion.span>
+          )}
         </div>
 
         <div className="min-h-32 w-full max-w-[20rem]" aria-live="polite">
@@ -166,6 +217,18 @@ export default function TalkPage() {
               </motion.p>
             )}
           </AnimatePresence>
+          {reward && reply?.kind === "speech" && (
+            <motion.p
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.6 }}
+              className="mt-3 text-center text-xs text-cocoa-soft"
+            >
+              きずな +{reward.gained}
+              {reward.dailyBonus > 0 && `(今日のボーナス +${reward.dailyBonus})`}
+              {reward.newMood && " ・ ずかんに新しいカード!"}
+            </motion.p>
+          )}
         </div>
       </section>
 
@@ -193,6 +256,51 @@ export default function TalkPage() {
         </p>
         <p className="text-[0.7rem] text-cocoa-soft/80">録音は端末の中だけで解析し、保存・送信しません。</p>
       </div>
+
+      <AnimatePresence>
+        {levelUp && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-10 grid place-items-center bg-cocoa/40 px-6"
+            onClick={() => setLevelUp(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.85, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              transition={{ type: "spring", stiffness: 200, damping: 16 }}
+              className="w-full max-w-xs rounded-[2rem] bg-cream p-6 text-center shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <p className="text-sm text-cocoa-soft">きずながふかまった!</p>
+              <p className="mt-1 text-3xl font-bold">Lv.{levelUp.toLevel}</p>
+              {levelUp.unlocked.length > 0 && (
+                <ul className="mt-4 space-y-1 text-sm">
+                  {levelUp.unlocked.map((u) => (
+                    <li key={u.id} className="rounded-full bg-milk px-3 py-1.5">
+                      🎁 {u.name}がひらいたよ
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="mt-5 flex flex-col gap-2">
+                {levelUp.unlocked.length > 0 && (
+                  <Link
+                    href="/collection"
+                    className="rounded-full bg-salmon-deep px-6 py-3 font-bold text-white"
+                  >
+                    ずかんで見る
+                  </Link>
+                )}
+                <button onClick={() => setLevelUp(null)} className="py-2 text-sm text-cocoa-soft">
+                  とじる
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </main>
   );
 }

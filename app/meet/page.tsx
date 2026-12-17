@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import PawIcon from "@/components/PawIcon";
@@ -8,7 +8,7 @@ import CharacterAvatar from "@/components/character/CharacterAvatar";
 import { resizeImage, type ResizedImage } from "@/lib/image";
 import { MOCK_CHARACTER } from "@/lib/mock";
 import type { Character } from "@/lib/schema";
-import { saveCat } from "@/lib/storage";
+import { newCat, readRawCat, saveCat, subscribeCat } from "@/lib/storage";
 
 type Phase =
   | { name: "pick" }
@@ -19,6 +19,7 @@ type Phase =
 const ERROR_MESSAGES: Record<string, string> = {
   rate_limited: "ちょっと混み合っています。少し待ってからもう一度ためしてね。",
   no_api_key: "AIの設定がまだ済んでいません。デモのキャラでお試しできます。",
+  ai_unavailable: "いまAIが使えない状態です。デモのキャラでお試しできます。",
   image_too_large: "写真が大きすぎました。別の写真でためしてね。",
   upstream_busy: "AIが混み合っています。少し待ってからもう一度ためしてね。",
   upstream_unreachable: "うまくつながりませんでした。電波のよいところでもう一度。",
@@ -27,6 +28,7 @@ const ERROR_MESSAGES: Record<string, string> = {
 
 export default function MeetPage() {
   const [phase, setPhase] = useState<Phase>({ name: "pick" });
+  const hasCat = useSyncExternalStore(subscribeCat, () => readRawCat() !== null, () => false);
   const cameraRef = useRef<HTMLInputElement>(null);
   const libraryRef = useRef<HTMLInputElement>(null);
 
@@ -63,7 +65,7 @@ export default function MeetPage() {
   }
 
   function reveal(character: Character, photo: ResizedImage | null) {
-    saveCat({ character, photo: photo?.dataUrl ?? null, createdAt: Date.now() });
+    saveCat(newCat(character, photo?.dataUrl ?? null));
     setPhase({ name: "reveal", photo, character });
   }
 
@@ -115,6 +117,11 @@ export default function MeetPage() {
                 アルバムから選ぶ
               </button>
             </div>
+            {hasCat && (
+              <p className="rounded-2xl bg-butter/40 px-4 py-2 text-xs leading-relaxed">
+                新しい子を迎えると、今の子の絆とずかんはリセットされます。
+              </p>
+            )}
             <p className="text-xs leading-relaxed text-cocoa-soft">
               写真は縮小してキャラ作りにだけ使い、
               <br />
