@@ -11,9 +11,14 @@ Next.js (App Router) + TypeScript + Tailwind CSS v4 + Framer Motion. The AI is *
 | --- | --- | --- |
 | Meet your cat | `/meet` | Photo -> a character inspired by your cat (colors, hairstyle, personality, way of speaking) |
 | **Cat -> Human** | `/talk` | Record a meow; features (length, pitch, loudness...) are analyzed on your device and the character turns them into a line |
-| **Human -> Cat** | `/talk` (second tab) | Type what you want to say; the character translates it into cat sounds (*Mrrrow? Prrr-prrt! Mew~*) with a stage direction and a mood |
+| **Human -> Cat** | `/talk` (second tab) | Type what you want to say; the character translates it into cat sounds (*Mrrrow? Prrr-prrt! Mew~*) with a stage direction and a mood. The translation is also *played* in a synthesized cat voice (Web Audio, no audio files; shaped by punctuation and mood) |
+| **Rename** | `/talk`, `/collection` | Tap the cat's name (✎) to rename them |
+| **Languages** | Home, `/collection` | English and 日本語. Switches the UI and the language the AI writes in |
+| **Meow collection** | `/collection` | Save a recorded meow with its meaning (up to 20) and play it back later |
+| **Daily quests** | Home, `/collection` | Four quests a day (chat, translate, pet, save a meow) that pay bonus XP |
+| **Badges & ranks** | `/collection` | 13 badges and a rank title for each bond level |
 | Bond & rewards | `/talk`, `/` | Chatting and petting raise your bond level and unlock accessories and backgrounds |
-| Collection | `/collection` | Mood cards, dress-up and recent chats |
+| Collection | `/collection` (book icon) | Tabs: mood cards, saved meows, quests, badges, dress-up |
 
 ## Seeing the progress
 
@@ -87,9 +92,16 @@ git branch -a                       # all branches
 | 5 | Share card (image export, sharing) | - | Not started |
 | 6 | Polish (motion, error UX, a11y) | - | Not started |
 
+## Icons
+
+All icons come from [Lucide](https://lucide.dev) (`lucide-react`). Game concepts are mapped to icons in `lib/icons.ts`.
+
 ## Privacy
 
 - Your photo is downscaled on your device (EXIF removed) and used only to create the character. This app does not store it on a server (it is sent to the AI provider).
-- Recordings are analyzed on your device only. The server and the AI provider receive just the features (length, pitch, loudness and so on).
+- Recordings are analyzed on your device. The server and the AI provider receive just the features (length, pitch, loudness and so on), never the audio.
 - Text you type for Human -> Cat is sent to the AI provider to be translated.
+- The cat voice is synthesized on your device; no audio is downloaded or uploaded.
+- Recordings are never uploaded. They are saved (in this browser's IndexedDB) only when you tap "Save to collection", and can be deleted from the collection.
+- Your language choice is saved in `localStorage`.
 - Saved data (character, bond, collection) stays in your browser's `localStorage`.

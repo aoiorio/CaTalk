@@ -18,7 +18,7 @@
   --color-salmon: var(--salmon);
   --color-salmon-deep: var(--salmon-deep);
   --color-butter: var(--butter);
-  --font-sans: var(--font-rounded), ui-rounded, system-ui, sans-serif;
+  --font-sans: var(--font-rounded), ui-rounded, "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
   --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -27,11 +27,59 @@ html {
 }
 
 body {
-  background: var(--cream);
+  background:
+    radial-gradient(34rem 22rem at 90% -6%, #ffe0d2 0%, transparent 62%),
+    radial-gradient(30rem 24rem at -12% 18%, #fdefc4 0%, transparent 60%),
+    radial-gradient(28rem 20rem at 60% 105%, #fbe4ea 0%, transparent 60%),
+    var(--cream);
+  background-attachment: fixed;
   color: var(--cocoa);
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
 }
+
+/* Shared surfaces and buttons */
+.surface {
+  background: rgb(255 255 255 / 0.78);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-radius: 1.5rem;
+  border: 1px solid rgb(91 70 54 / 0.06);
+  box-shadow:
+    0 14px 30px -20px rgb(91 70 54 / 0.4),
+    inset 0 1px 0 rgb(255 255 255 / 0.9);
+}
+
+.btn-primary {
+  background: linear-gradient(180deg, #f8b6a2 0%, #e8806a 100%);
+  color: #fff;
+  box-shadow:
+    0 14px 26px -14px rgb(232 128 106 / 0.95),
+    inset 0 1px 0 rgb(255 255 255 / 0.4);
+  transition: transform 0.2s var(--ease-soft), filter 0.2s;
+}
+.btn-primary:active { transform: scale(0.97); }
+.btn-primary:disabled { filter: saturate(0.5); opacity: 0.6; }
+
+.btn-soft {
+  background: rgb(255 255 255 / 0.8);
+  box-shadow: 0 8px 18px -12px rgb(91 70 54 / 0.45), inset 0 1px 0 #fff;
+  transition: transform 0.2s var(--ease-soft);
+}
+.btn-soft:active { transform: scale(0.97); }
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.85);
+  box-shadow: 0 8px 18px -12px rgb(91 70 54 / 0.5), inset 0 1px 0 #fff;
+  color: var(--cocoa);
+  transition: transform 0.2s var(--ease-soft);
+}
+.icon-btn:active { transform: scale(0.92); }
 
 /* Slow tail sway and a breathing-like motion */
 @keyframes sway {

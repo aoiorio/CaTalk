@@ -2,18 +2,28 @@
 
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
+import { ArrowLeft, ArrowRight, BookHeart, Gift, Heart, Languages, Mic, Sparkles, Trophy, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion, useTransform, type PanInfo } from "framer-motion";
 import BondBar from "@/components/BondBar";
+import { primeAudio } from "@/lib/audio/catVoice";
 import CatSpeakBubble from "@/components/CatSpeakBubble";
+import NameEditor from "@/components/NameEditor";
+import ToyShelf from "@/components/ToyShelf";
+import RewardToasts, { type Toast } from "@/components/RewardToasts";
 import PawIcon from "@/components/PawIcon";
-import SpeechBubble from "@/components/SpeechBubble";
+import SpeechBubble, { type SaveState } from "@/components/SpeechBubble";
 import CharacterAvatar from "@/components/character/CharacterAvatar";
 import type { VoiceFeatures } from "@/lib/audio/features";
-import { useRecorder, type RecorderError } from "@/lib/audio/useRecorder";
+import { useRecorder } from "@/lib/audio/useRecorder";
 import { fallbackCatSpeak } from "@/lib/catSpeak";
 import { demoSpeech } from "@/lib/demoLine";
 import { levelFromXp } from "@/lib/game/bond";
-import { recordPet, recordTalk, type Reward } from "@/lib/game/progress";
+import { addVoice, recordPet, recordTalk, type Reward } from "@/lib/game/progress";
+import { QUESTS, trackEvent, type TrackResult } from "@/lib/game/quests";
+import { BADGE_ICON, QUEST_ICON, TOY_ICON } from "@/lib/icons";
+import type { MessageKey } from "@/lib/i18n/messages";
+import { useLang } from "@/lib/i18n/useLang";
+import { deleteClips, putClip } from "@/lib/voiceClips";
 import { BACKGROUNDS } from "@/lib/game/unlocks";
 import type { CatSpeak, Speech } from "@/lib/schema";
 import { parseCat, readRawCat, subscribeCat, updateCat } from "@/lib/storage";
@@ -21,32 +31,25 @@ import { parseCat, readRawCat, subscribeCat, updateCat } from "@/lib/storage";
 type Mode = "listen" | "tell";
 
 type Reply =
-  | { kind: "speech"; speech: Speech; demo: boolean }
+  | { kind: "speech"; speech: Speech; demo: boolean; clip: { blob: Blob; durationSec: number } }
   | { kind: "catspeak"; original: string; result: CatSpeak; demo: boolean }
   | { kind: "notice"; message: string };
 
+const KNOWN_API_ERRORS = ["rate_limited", "upstream_busy", "upstream_unreachable", "refusal", "parse_failed", "invalid_input"];
+
 const MAX_TEXT = 200;
 
-const EXAMPLES = ["Dinner is ready!", "I love you", "Do you want to play?", "Good morning, sleepyhead"];
-
-const RECORDER_ERRORS: Record<NonNullable<RecorderError>, string> = {
-  mic_denied: "Microphone access isn't allowed. Please allow it in your browser settings.",
-  unsupported: "This browser can't record. Please try another one (Safari or Chrome).",
-  decode_failed: "Couldn't read the recording. Please try again.",
-};
-
-const API_ERRORS: Record<string, string> = {
-  rate_limited: "That's a lot of talking! Please wait a moment and try again.",
-  upstream_busy: "The AI is busy. Please wait a moment and try again.",
-  upstream_unreachable: "Couldn't connect. Please try again with a better signal.",
-  refusal: "That one couldn't be put into words. Please try again.",
-  parse_failed: "That one couldn't be put into words. Please try again.",
-  invalid_input: `Please type something between 1 and ${MAX_TEXT} characters.`,
-};
-
-const GENERIC_ERROR = "Something went wrong. Please try again.";
 
 export default function TalkPage() {
+  const { t, lang } = useLang();
+  /** The message for an API error code (a generic one if the code isn't known). */
+  const apiError = useCallback(
+    (code: unknown) =>
+      typeof code === "string" && KNOWN_API_ERRORS.includes(code)
+        ? t(`err.${code}` as MessageKey, { max: MAX_TEXT })
+        : t("err.generic"),
+    [t],
+  );
   // While raw is undefined we are server-rendering or loading; null means nothing is saved
   const raw = useSyncExternalStore(subscribeCat, readRawCat, () => undefined);
   const cat = useMemo(() => (raw === undefined ? undefined : parseCat(raw)), [raw]);
@@ -55,21 +58,56 @@ export default function TalkPage() {
   const [reply, setReply] = useState<Reply | null>(null);
   const [thinking, setThinking] = useState(false);
   const [reward, setReward] = useState<Reward | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const toastId = useRef(0);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
   const [petBurst, setPetBurst] = useState(0);
   const [levelUp, setLevelUp] = useState<Pick<Reward, "toLevel" | "unlocked"> | null>(null);
   const recent = useRef<string[]>([]);
+
+  /** Shows pop-ups for finished quests and new badges, and folds quest-XP level-ups into the level-up modal. */
+  const announce = useCallback(
+    (r: TrackResult) => {
+      const items: Omit<Toast, "id">[] = [];
+      for (const q of r.quests) {
+        const def = QUESTS.find((x) => x.id === q)!;
+        items.push({
+          icon: "quest",
+          Icon: QUEST_ICON[def.kind] as LucideIcon,
+          title: t("quest.complete", { name: t(`quest.${q}`) }),
+          sub: t("toast.questXp", { n: def.xp }),
+        });
+      }
+      for (const b of r.badges) {
+        items.push({ icon: "badge", Icon: BADGE_ICON[b], title: t("badge.new", { name: t(`badge.${b}.name`) }), sub: t(`badge.${b}.desc`) });
+      }
+      for (const toy of r.toys) {
+        items.push({ icon: "badge", Icon: TOY_ICON[toy], title: t("toy.new", { name: t(`toy.${toy}`) }), sub: t("toy.hint") });
+      }
+      items.forEach((item, i) => {
+        const id = ++toastId.current;
+        setTimeout(() => setToasts((l) => [...l, { ...item, id }]), 500 + i * 450);
+        setTimeout(() => setToasts((l) => l.filter((x) => x.id !== id)), 4200 + i * 450);
+      });
+      if (r.toLevel > r.fromLevel) {
+        setLevelUp((prev) => ({ toLevel: r.toLevel, unlocked: [...(prev?.unlocked ?? []), ...r.unlocked] }));
+      }
+    },
+    [t],
+  );
   const petDistance = useRef(0);
 
   const handleFeatures = useCallback(
-    async (features: VoiceFeatures) => {
+    async (features: VoiceFeatures, blob: Blob) => {
       if (!cat) return;
       if (features.silent) {
-        setReply({ kind: "notice", message: "...I couldn't hear anything. Move a little closer and let me hear them again." });
+        setReply({ kind: "notice", message: t("talk.silent") });
         return;
       }
       setThinking(true);
       setReply(null);
       setReward(null);
+      setSaveState("idle");
       try {
         const res = await fetch("/api/speak", {
           method: "POST",
@@ -78,6 +116,7 @@ export default function TalkPage() {
             character: cat.character,
             features,
             bondLevel: levelFromXp(cat.bond.xp),
+            lang,
             recent: recent.current,
           }),
         });
@@ -88,63 +127,103 @@ export default function TalkPage() {
           speech = data.speech as Speech;
         } else if (data.error === "no_api_key" || data.error === "ai_unavailable") {
           // Reply with rule-based lines so the app is playable without an AI
-          speech = demoSpeech(cat.character, features);
+          speech = demoSpeech(cat.character, features, lang);
           demo = true;
         }
         if (speech) {
           const spoken = speech;
           recent.current = [...recent.current, spoken.line].slice(-3);
-          setReply({ kind: "speech", speech: spoken, demo });
-          const r = updateCat((c) => recordTalk(c, spoken));
+          setReply({ kind: "speech", speech: spoken, demo, clip: { blob, durationSec: features.durationSec } });
+          const r = updateCat((c) => {
+            const talk = recordTalk(c, spoken);
+            const track = trackEvent(talk.cat, "talk");
+            return { cat: track.cat, result: { reward: talk.result, track: track.result } };
+          });
           if (r) {
-            setReward(r);
-            if (r.toLevel > r.fromLevel) setLevelUp({ toLevel: r.toLevel, unlocked: r.unlocked });
+            setReward(r.reward);
+            if (r.reward.toLevel > r.reward.fromLevel) setLevelUp({ toLevel: r.reward.toLevel, unlocked: r.reward.unlocked });
+            announce(r.track);
           }
         } else {
-          setReply({
-            kind: "notice",
-            message: API_ERRORS[data.error] ?? GENERIC_ERROR,
-          });
+          setReply({ kind: "notice", message: apiError(data.error) });
         }
       } catch {
-        setReply({ kind: "notice", message: API_ERRORS.upstream_unreachable });
+        setReply({ kind: "notice", message: apiError("upstream_unreachable") });
       } finally {
         setThinking(false);
       }
     },
-    [cat],
+    [cat, lang, t, apiError, announce],
   );
+
+  /** Keeps the current recording, with what it means, in the meow collection (on this device only). */
+  const saveVoice = useCallback(async () => {
+    if (reply?.kind !== "speech") return;
+    const { speech, clip } = reply;
+    const id = crypto.randomUUID();
+    setSaveState("saving");
+    try {
+      await putClip(id, clip.blob);
+      const entry = {
+        id,
+        at: Date.now(),
+        durationSec: Math.round(clip.durationSec * 10) / 10,
+        mood: speech.mood,
+        line: speech.line,
+        meaning: speech.meaning,
+      };
+      const result = updateCat((c) => {
+        const r = addVoice(c, entry);
+        const track = trackEvent(r.cat, "save");
+        return { cat: track.cat, result: { dropped: r.dropped, track: track.result } };
+      });
+      if (result === null) throw new Error("no cat to save to");
+      deleteClips(result.dropped).catch(() => {});
+      setSaveState("saved");
+      announce(result.track);
+    } catch {
+      deleteClips([id]).catch(() => {});
+      setSaveState("failed");
+    }
+  }, [reply, announce]);
 
   /** Human -> cat: translate what the owner typed into cat language. */
   const translate = useCallback(
     async (text: string) => {
       const original = text.trim();
       if (!cat || !original) return;
+      primeAudio(); // unlock sound now, while we're still inside the tap/Enter gesture
       setThinking(true);
       setReply(null);
       setReward(null);
+      const trackTell = () => {
+        const r = updateCat((c) => trackEvent(c, "tell"));
+        if (r) announce(r);
+      };
       try {
         const res = await fetch("/api/catspeak", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ character: cat.character, text: original, bondLevel: levelFromXp(cat.bond.xp) }),
+          body: JSON.stringify({ character: cat.character, text: original, bondLevel: levelFromXp(cat.bond.xp), lang }),
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok) {
           setReply({ kind: "catspeak", original, result: data.catSpeak as CatSpeak, demo: false });
+          trackTell();
         } else if (data.error === "no_api_key" || data.error === "ai_unavailable") {
           // No AI available: fall back to the rule-based cat translator
-          setReply({ kind: "catspeak", original, result: fallbackCatSpeak(original), demo: true });
+          setReply({ kind: "catspeak", original, result: fallbackCatSpeak(original, lang), demo: true });
+          trackTell();
         } else {
-          setReply({ kind: "notice", message: API_ERRORS[data.error] ?? GENERIC_ERROR });
+          setReply({ kind: "notice", message: apiError(data.error) });
         }
       } catch {
-        setReply({ kind: "notice", message: API_ERRORS.upstream_unreachable });
+        setReply({ kind: "notice", message: apiError("upstream_unreachable") });
       } finally {
         setThinking(false);
       }
     },
-    [cat],
+    [cat, lang, apiError, announce],
   );
 
   const submitDraft = (e?: FormEvent) => {
@@ -177,11 +256,17 @@ export default function TalkPage() {
     petDistance.current += Math.hypot(info.delta.x, info.delta.y);
     if (petDistance.current < 350) return;
     petDistance.current = 0;
-    const r = updateCat((c) => recordPet(c));
-    if (r && r.gained > 0) {
+    const r = updateCat((c) => {
+      const pet = recordPet(c);
+      const track = trackEvent(pet.cat, "pet");
+      return { cat: track.cat, result: { pet: pet.result, track: track.result } };
+    });
+    if (!r) return;
+    if (r.pet.gained > 0) {
       setPetBurst((n) => n + 1);
-      if (r.toLevel > r.fromLevel) setLevelUp({ toLevel: r.toLevel, unlocked: r.unlocked });
+      if (r.pet.toLevel > r.pet.fromLevel) setLevelUp({ toLevel: r.pet.toLevel, unlocked: r.pet.unlocked });
     }
+    announce(r.track);
   };
 
   if (cat === undefined) return <main className="flex-1" />;
@@ -190,9 +275,9 @@ export default function TalkPage() {
     return (
       <main className="flex flex-1 flex-col items-center justify-center gap-6 px-6 text-center">
         <PawIcon className="size-16 text-salmon" />
-        <p className="leading-relaxed">Nobody has been born yet.<br />Start by taking a photo of your cat.</p>
+        <p className="whitespace-pre-line leading-relaxed">{t("talk.empty")}</p>
         <Link href="/meet" className="rounded-full bg-salmon-deep px-8 py-4 font-bold text-white">
-          Meet your cat
+          {t("common.meetYourCat")}
         </Link>
       </main>
     );
@@ -205,39 +290,45 @@ export default function TalkPage() {
   return (
     <main className="flex flex-1 flex-col px-6 pb-8 pt-6">
       <header className="flex items-center justify-between">
-        <Link href="/" className="text-sm text-cocoa-soft">
-          ← Home
+        <Link href="/" aria-label={t("common.home")} title={t("common.home")} className="icon-btn">
+          <ArrowLeft className="size-5" />
         </Link>
         <div className="flex items-center gap-2">
           {cat.photo && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={cat.photo} alt="" className="size-7 rounded-full object-cover" />
+            <img src={cat.photo} alt="" className="size-8 rounded-full object-cover ring-2 ring-white" />
           )}
-          <span className="font-bold">{character.name}</span>
+          <NameEditor name={character.name} />
         </div>
-        <Link href="/collection" className="w-20 text-right text-sm text-cocoa-soft">
-          Collection
+        <Link href="/collection" aria-label={t("common.collection")} title={t("common.collection")} className="icon-btn text-salmon-deep">
+          <BookHeart className="size-5" />
         </Link>
       </header>
       <div className="mt-4">
         <BondBar xp={cat.bond.xp} />
       </div>
 
-      <div role="tablist" aria-label="Translation direction" className="mt-4 grid grid-cols-2 rounded-full bg-milk p-1 text-sm font-bold">
+      <div role="tablist" aria-label={t("talk.tabsLabel")} className="surface relative mt-4 grid grid-cols-2 rounded-full p-1 text-sm font-bold">
         {(
           [
-            ["listen", "Cat → Human"],
-            ["tell", "Human → Cat"],
+            ["listen", t("talk.tabListen"), Mic],
+            ["tell", t("talk.tabTell"), Languages],
           ] as const
-        ).map(([m, label]) => (
+        ).map(([m, label, Icon]) => (
           <button
             key={m}
             role="tab"
             aria-selected={mode === m}
             onClick={() => switchMode(m)}
-            className={`rounded-full py-2 transition ${mode === m ? "bg-white shadow-sm" : "text-cocoa-soft"}`}
+            className="relative rounded-full py-2"
           >
-            {label}
+            {mode === m && <span className="btn-primary absolute inset-0 rounded-full" />}
+            <span className={`relative inline-flex items-center justify-center gap-1.5 ${mode === m ? "text-white" : "text-cocoa-soft"}`}>
+              <Icon className="size-4" />
+              {label.split("|")[0]}
+              <ArrowRight className="size-3.5 opacity-70" />
+              {label.split("|")[1]}
+            </span>
           </button>
         ))}
       </div>
@@ -249,10 +340,11 @@ export default function TalkPage() {
             style={{ scale: rippleScale, opacity: recording ? rippleOpacity : 0 }}
             className="absolute size-56 rounded-full bg-salmon"
           />
+          <div aria-hidden className="absolute -inset-6 rounded-full bg-gradient-to-br from-salmon/30 to-butter/40 blur-2xl" />
           <motion.div
             style={{ scale: avatarScale, y: avatarLift, background: BACKGROUNDS[cat.equipped.background].css }}
             onPan={handlePan}
-            className="relative touch-none rounded-full p-4"
+            className="relative touch-none rounded-full p-4 shadow-inner ring-4 ring-white/70"
           >
             <CharacterAvatar character={character} accessory={cat.equipped.accessory} className="h-56 w-48" />
           </motion.div>
@@ -263,17 +355,24 @@ export default function TalkPage() {
               initial={{ opacity: 1, y: 0, scale: 0.8 }}
               animate={{ opacity: 0, y: -50, scale: 1.2 }}
               transition={{ duration: 0.9 }}
-              className="pointer-events-none absolute -top-2 text-2xl"
+              className="pointer-events-none absolute -top-2 text-salmon-deep"
             >
-              ❤
+              <Heart className="size-7 fill-current" />
             </motion.span>
           )}
         </div>
 
+        <ToyShelf tells={cat.stats.tells} />
+
         <div className="min-h-32 w-full max-w-[20rem]" aria-live="polite">
           <AnimatePresence mode="wait">
             {reply?.kind === "speech" && (
-              <SpeechBubble key={reply.speech.line} speech={reply.speech} demo={reply.demo} />
+              <SpeechBubble
+                key={reply.speech.line}
+                speech={reply.speech}
+                demo={reply.demo}
+                save={{ state: saveState, onSave: saveVoice }}
+              />
             )}
             {reply?.kind === "catspeak" && (
               <CatSpeakBubble key={reply.result.catSpeak} original={reply.original} result={reply.result} demo={reply.demo} />
@@ -297,13 +396,13 @@ export default function TalkPage() {
               >
                 {thinking || status === "processing"
                   ? mode === "tell"
-                    ? "Translating into cat…"
-                    : "Putting it into words…"
+                    ? t("talk.translating")
+                    : t("talk.thinking")
                   : recording
-                    ? "Listening…"
+                    ? t("talk.listening")
                     : mode === "tell"
-                      ? `Tell ${character.name} something and hear it in cat`
-                      : `Let ${character.name} hear your cat`}
+                      ? t("talk.hintTell", { name: character.name })
+                      : t("talk.hintListen", { name: character.name })}
               </motion.p>
             )}
           </AnimatePresence>
@@ -312,11 +411,12 @@ export default function TalkPage() {
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.6 }}
-              className="mt-3 text-center text-xs text-cocoa-soft"
+              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 text-center text-xs font-bold text-salmon-deep"
             >
-              Bond +{reward.gained}
-              {reward.dailyBonus > 0 && ` (daily bonus +${reward.dailyBonus})`}
-              {reward.newMood && " · New card in your collection!"}
+              <Sparkles className="size-3.5" />
+              {t("talk.bond", { n: reward.gained })}
+              {reward.dailyBonus > 0 && ` ${t("talk.dailyBonus", { n: reward.dailyBonus }).trim()}`}
+              {reward.newMood && t("talk.newCard")}
             </motion.p>
           )}
         </div>
@@ -326,33 +426,33 @@ export default function TalkPage() {
         <div className="flex flex-col items-center gap-3">
           {error && (
             <p role="alert" className="text-center text-sm text-salmon-deep">
-              {RECORDER_ERRORS[error]}
+              {t(`err.${error}`)}
             </p>
           )}
           <button
             onClick={recording ? stop : start}
             disabled={busy}
-            aria-label={recording ? "Stop recording" : "Record your cat's voice"}
-            className="grid size-28 place-items-center rounded-full bg-salmon-deep text-white shadow-[0_10px_24px_-8px_rgba(232,128,106,0.9)] transition active:scale-95 disabled:opacity-50"
+            aria-label={recording ? t("talk.stopAria") : t("talk.recordAria")}
+            className="btn-primary relative grid size-28 place-items-center rounded-full ring-8 ring-white/50"
           >
             <motion.span
               animate={recording ? { scale: [1, 1.12, 1] } : { scale: 1 }}
               transition={recording ? { duration: 1.1, repeat: Infinity, ease: "easeInOut" } : undefined}
             >
-              <PawIcon className="size-14" />
+              {recording ? <Mic className="size-14" /> : <PawIcon className="size-14" />}
             </motion.span>
           </button>
           <p className="text-xs text-cocoa-soft">
-            {recording ? "Tap again to stop (8 seconds max)" : "Tap to let them hear your cat"}
+            {recording ? t("talk.stopHint") : t("talk.recordHint")}
           </p>
           <p className="text-[0.7rem] text-cocoa-soft/80">
-            Recordings are analyzed on your device only. Nothing is saved or uploaded.
+            {t("talk.recordPrivacy")}
           </p>
         </div>
       ) : (
         <form onSubmit={submitDraft} className="flex flex-col gap-3">
           <div className="flex flex-wrap justify-center gap-2">
-            {EXAMPLES.map((ex) => (
+            {t("talk.examples").split("|").map((ex) => (
               <button
                 key={ex}
                 type="button"
@@ -361,7 +461,7 @@ export default function TalkPage() {
                   setDraft(ex);
                   translate(ex);
                 }}
-                className="rounded-full bg-milk px-3 py-1.5 text-xs transition active:scale-95 disabled:opacity-50"
+                className="btn-soft rounded-full px-3 py-1.5 text-xs disabled:opacity-50"
               >
                 {ex}
               </button>
@@ -374,9 +474,9 @@ export default function TalkPage() {
               onKeyDown={onDraftKeyDown}
               rows={2}
               maxLength={MAX_TEXT}
-              placeholder={`Say something to ${character.name}'s cat…`}
-              aria-label="What do you want to tell your cat?"
-              className="w-full resize-none rounded-2xl bg-white px-4 py-3 pb-6 text-sm shadow-sm outline-none ring-salmon focus:ring-2"
+              placeholder={t("talk.placeholder", { name: character.name })}
+              aria-label={t("talk.textareaAria")}
+              className="surface w-full resize-none bg-white px-4 py-3 pb-6 text-sm outline-none ring-salmon focus:ring-2"
             />
             <span className="pointer-events-none absolute bottom-2 right-4 text-[0.65rem] text-cocoa-soft">
               {draft.length}/{MAX_TEXT}
@@ -385,17 +485,18 @@ export default function TalkPage() {
           <button
             type="submit"
             disabled={busy || !draft.trim()}
-            className="flex items-center justify-center gap-2 rounded-full bg-salmon-deep px-6 py-4 text-lg font-bold text-white shadow-[0_8px_20px_-8px_rgba(232,128,106,0.8)] transition active:scale-[0.98] disabled:opacity-50"
+            className="btn-primary flex items-center justify-center gap-2 rounded-full px-6 py-4 text-lg font-bold"
           >
             <PawIcon className="size-5" />
-            Translate to cat
+            {t("talk.translate")}
           </button>
           <p className="text-center text-[0.7rem] text-cocoa-soft/80">
-            Your message is sent to the AI to be translated. Just for fun!
+            {t("talk.tellPrivacy")}
           </p>
         </form>
       )}
 
+      <RewardToasts toasts={toasts} />
       <AnimatePresence>
         {levelUp && (
           <motion.div
@@ -409,16 +510,26 @@ export default function TalkPage() {
               initial={{ scale: 0.85, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               transition={{ type: "spring", stiffness: 200, damping: 16 }}
-              className="w-full max-w-xs rounded-[2rem] bg-cream p-6 text-center shadow-xl"
+              className="surface w-full max-w-xs bg-cream p-6 text-center shadow-xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <p className="text-sm text-cocoa-soft">Your bond grew stronger!</p>
+              <motion.span
+                initial={{ scale: 0, rotate: -20 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{ type: "spring", stiffness: 220, damping: 12, delay: 0.1 }}
+                className="btn-primary mx-auto grid size-16 place-items-center rounded-full"
+              >
+                <Trophy className="size-8" />
+              </motion.span>
+              <p className="mt-3 text-sm text-cocoa-soft">{t("talk.levelUpTitle")}</p>
               <p className="mt-1 text-3xl font-bold">Lv.{levelUp.toLevel}</p>
+              <p className="mt-1 text-xs font-bold text-salmon-deep">{t(`rank.${levelUp.toLevel}` as MessageKey)}</p>
               {levelUp.unlocked.length > 0 && (
                 <ul className="mt-4 space-y-1 text-sm">
                   {levelUp.unlocked.map((u) => (
-                    <li key={u.id} className="rounded-full bg-milk px-3 py-1.5">
-                      🎁 {u.name} unlocked
+                    <li key={u.id} className="flex items-center justify-center gap-1.5 rounded-full bg-white/80 px-3 py-1.5">
+                      <Gift className="size-4 text-salmon-deep" />
+                      {t("talk.unlocked", { name: t(`item.${u.id}`) })}
                     </li>
                   ))}
                 </ul>
@@ -427,13 +538,13 @@ export default function TalkPage() {
                 {levelUp.unlocked.length > 0 && (
                   <Link
                     href="/collection"
-                    className="rounded-full bg-salmon-deep px-6 py-3 font-bold text-white"
+                    className="btn-primary rounded-full px-6 py-3 font-bold"
                   >
-                    See collection
+                    {t("talk.seeCollection")}
                   </Link>
                 )}
                 <button onClick={() => setLevelUp(null)} className="py-2 text-sm text-cocoa-soft">
-                  Close
+                  {t("common.close")}
                 </button>
               </div>
             </motion.div>
