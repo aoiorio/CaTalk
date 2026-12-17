@@ -1,11 +1,12 @@
 import { z } from "zod";
+import { LANGS } from "./i18n/lang";
 
 export const PATTERNS = ["solid", "tabby", "bicolor", "calico", "pointed"] as const;
 export const HAIR_STYLES = ["short", "bob", "long", "twintail"] as const;
 
 /** Character design that the AI creates from a photo of the cat. */
 export const CharacterSchema = z.object({
-  name: z.string().describe("The character's name in English: one or two short words, inspired by the cat's look or vibe"),
+  name: z.string().describe("The character's name: one or two short words, inspired by the cat's look or vibe"),
   catSummary: z
     .string()
     .describe("One sentence on what you see in the photo (e.g. A tabby with white socks and yellow-green eyes)"),
@@ -91,6 +92,8 @@ export const SpeakRequestSchema = z.object({
   character: CharacterSchema,
   features: VoiceFeaturesSchema,
   bondLevel: z.number().int().min(1).max(99).default(1),
+  /** Language for the character's lines. */
+  lang: z.enum(LANGS).default("en"),
   /** Recent lines, so the character doesn't repeat itself. At most 3. */
   recent: z.array(z.string().max(200)).max(3).default([]),
 });
@@ -114,5 +117,18 @@ export const CatSpeakRequestSchema = z.object({
   character: CharacterSchema,
   text: z.string().trim().min(1).max(200),
   bondLevel: z.number().int().min(1).max(99).default(1),
+  /** Language of the owner's message and of the stage direction in the reply. */
+  lang: z.enum(LANGS).default("en"),
 });
 export type CatSpeakRequest = z.infer<typeof CatSpeakRequestSchema>;
+
+/** Cleans a name typed by the user: no control characters, single spaces, at most 24 characters. */
+export const NAME_MAX = 24;
+export function cleanName(raw: string): string {
+  return raw
+    .replace(/[\u0000-\u001f\u007f<>]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, NAME_MAX)
+    .trim();
+}

@@ -1,3 +1,4 @@
+import type { Lang } from "./i18n/lang";
 import type { CatSpeak, Speech } from "./schema";
 
 const MAX_LEN = 120;
@@ -30,6 +31,18 @@ const RULES: Rule[] = [
   { test: /\b(sorry|miss|alone|lonely|away)\b/i, sounds: ["Mew... mew...", "Mrrrow... mew.", "Mew. Mrrp..."], mood: "lonely" },
 ];
 
+// Japanese has no word boundaries, so these match substrings.
+const RULES_JA: Rule[] = [
+  { test: /(だめ|ダメ|駄目|やめ|こら|いたずら|ちがう|いや)/, sounds: ["Hsss... mrp.", "Mrrp! Hsst.", "Mrow. Mrow."], mood: "annoyed" },
+  { test: /(ごはん|ご飯|食べ|おやつ|ちゅーる|チュール|おなか|お腹|魚|エサ|えさ|ご馳走)/, sounds: ["Mrrow-mrrow!", "Mew mew mrrow!", "Mrrp! Mrrow-mrrow!"], mood: "hungry" },
+  { test: /(あそ|遊|おもちゃ|ボール|ねこじゃらし|走|追い)/, sounds: ["Brrrp! Mew!", "Mrrrp-mew-mew!", "Brrt! Mrow!"], mood: "playful" },
+  { test: /(ねむ|眠|寝|おやすみ|ねんね|ふとん|布団|昼寝)/, sounds: ["Prrr... mrrp.", "Mew... prrrr.", "Mrrp... prrrt."], mood: "sleepy" },
+  { test: /(すき|好き|大好き|かわいい|可愛い|いい子|えらい|なで|だっこ|抱|ぎゅ|愛)/, sounds: ["Prrrrr~", "Prrr-prrr mew~", "Mrrrp~ prrrr."], mood: "happy" },
+  { test: /(おはよう|こんにちは|こんばんは|ただいま|おかえり|やあ|ようこそ)/, sounds: ["Mrrp!", "Mrrow!", "Prrt! Mew!"], mood: "happy" },
+  { test: /(おいで|こっち|どこ|ねこちゃん|にゃんこ)/, sounds: ["Mrrow?", "Mrrp? Mew?", "Mrow-ow?"], mood: "curious" },
+  { test: /(ごめん|さみしい|寂しい|ひとり|留守|いない)/, sounds: ["Mew... mew...", "Mrrrow... mew.", "Mew. Mrrp..."], mood: "lonely" },
+];
+
 function hash(s: string) {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
@@ -38,7 +51,7 @@ function hash(s: string) {
 
 function sentences(text: string) {
   return text
-    .split(/(?<=[.!?])\s+|\n+/)
+    .split(/(?<=[.!?。！？])\s+|(?<=[。！？])|\n+/)
     .map((s) => s.trim())
     .filter(Boolean)
     .slice(0, 5);
@@ -48,29 +61,39 @@ function sentences(text: string) {
  * Rule-based cat translator, used when no AI is available.
  * Same input always gives the same output, so it feels like a consistent "language".
  */
-export function fallbackCatSpeak(text: string): CatSpeak {
+export function fallbackCatSpeak(text: string, lang: Lang = "en"): CatSpeak {
+  const ja = lang === "ja";
   const parts = sentences(text.trim());
   const moods: Speech["mood"][] = [];
   const out = parts.map((s) => {
-    const rule = RULES.find((r) => r.test.test(s));
+    const rule = (ja ? [...RULES_JA, ...RULES] : RULES).find((r) => r.test.test(s));
     if (rule) {
       moods.push(rule.mood);
       return rule.sounds[hash(s) % rule.sounds.length];
     }
-    const words = s.split(/\s+/).length;
-    const question = s.endsWith("?");
-    const excited = s.endsWith("!");
+    // Japanese has no spaces: judge the length by characters instead
+    const words = ja && !/\s/.test(s) ? Math.ceil(s.length / 4) : s.split(/\s+/).length;
+    const question = /[?？]$/.test(s) || (ja && /か[。]?$/.test(s));
+    const excited = /[!！]$/.test(s);
     moods.push(question ? "curious" : excited ? "playful" : "happy");
     const base = words <= 3 ? "Mew" : words <= 8 ? "Mrrp mew" : "Mrrow mew mew mrrp";
     return question ? `${base}?` : excited ? `${base}!` : `${base}.`;
   });
 
   const last = text.trim();
-  const tone = last.endsWith("?")
-    ? "soft and rising, with a tilted head"
-    : last.endsWith("!")
-      ? "bright and bouncy, tail up"
-      : "calm and low, with a slow blink";
+  const asks = /[?？]$/.test(last);
+  const shouts = /[!！]$/.test(last);
+  const tone = ja
+    ? asks
+      ? "やさしく語尾を上げて、首をかしげながら"
+      : shouts
+        ? "明るく弾むように、しっぽをぴんと立てて"
+        : "おだやかに低く、ゆっくりまばたきしながら"
+    : asks
+      ? "soft and rising, with a tilted head"
+      : shouts
+        ? "bright and bouncy, tail up"
+        : "calm and low, with a slow blink";
   return {
     catSpeak: sanitizeCatSpeak(out.join(" ")) || "Mew.",
     tone,

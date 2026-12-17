@@ -56,3 +56,28 @@ describe("fallbackCatSpeak", () => {
     }
   });
 });
+
+describe("fallbackCatSpeak in Japanese", () => {
+  it("recognizes Japanese keywords", () => {
+    expect(fallbackCatSpeak("ごはんだよ!", "ja").mood).toBe("hungry");
+    expect(fallbackCatSpeak("大好きだよ", "ja").mood).toBe("happy");
+    expect(fallbackCatSpeak("あそぼうか?", "ja").mood).toBe("playful");
+    expect(fallbackCatSpeak("おやすみ", "ja").mood).toBe("sleepy");
+  });
+
+  it("returns only cat sounds with a Japanese stage direction", () => {
+    const r = fallbackCatSpeak("おはよう、ねぼすけさん", "ja");
+    expect(r.catSpeak).toMatch(/^[A-Za-z~!?.,'*\-\s…♪]+$/);
+    expect(r.tone).toMatch(/[ぁ-んァ-ン]/);
+  });
+
+  it("splits Japanese sentences and detects questions", () => {
+    const r = fallbackCatSpeak("どうしたの?", "ja");
+    expect(r.catSpeak).toContain("?");
+    expect(fallbackCatSpeak("ごはんだよ。あそぼう!", "ja").catSpeak.split(" ").length).toBeGreaterThan(1);
+  });
+
+  it("English input still works when Japanese is selected", () => {
+    expect(fallbackCatSpeak("Dinner is ready!", "ja").mood).toBe("hungry");
+  });
+});

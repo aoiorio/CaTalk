@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Nunito } from "next/font/google";
+import LangSync from "@/components/LangSync";
 import "./globals.css";
 
 const nunito = Nunito({
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${nunito.variable} h-full antialiased`}>
       <body className="mx-auto flex min-h-full w-full max-w-md flex-col">
+        <LangSync />
         {children}
       </body>
     </html>

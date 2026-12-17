@@ -18,7 +18,9 @@ import {
   buildSpeakUserText,
   cleanCatSpeak,
   clipSpeech,
+  withLanguage,
 } from "./prompts";
+import type { Lang } from "../i18n/lang";
 import type { CatSpeakResult, CharacterResult, ImageMediaType, SpeechResult } from "./types";
 
 // Sonnet 5.5, chosen in the plan for image understanding and speed
@@ -52,12 +54,12 @@ function toAiError(e: unknown): AiError {
   return new AiError("generation_failed", undefined, { cause: e });
 }
 
-export async function generateCharacter(imageBase64: string, mediaType: ImageMediaType): Promise<CharacterResult> {
+export async function generateCharacter(imageBase64: string, mediaType: ImageMediaType, lang: Lang = "en"): Promise<CharacterResult> {
   try {
     const response = await getClient().messages.parse({
       model: ANTHROPIC_MODEL,
       max_tokens: 2000,
-      system: CHARACTER_SYSTEM,
+      system: withLanguage(CHARACTER_SYSTEM, lang),
       output_config: { format: zodOutputFormat(CharacterSchema) },
       messages: [
         {
@@ -83,7 +85,7 @@ export async function generateSpeech(req: SpeakRequest): Promise<SpeechResult> {
     const response = await getClient().messages.parse({
       model: ANTHROPIC_MODEL,
       max_tokens: 1000,
-      system: SPEAK_SYSTEM,
+      system: withLanguage(SPEAK_SYSTEM, req.lang),
       // The line is short, so keep thinking shallow to respond faster
       output_config: { effort: "low", format: zodOutputFormat(SpeechSchema) },
       messages: [{ role: "user", content: text }],
@@ -101,7 +103,7 @@ export async function generateCatSpeak(req: CatSpeakRequest): Promise<CatSpeakRe
     const response = await getClient().messages.parse({
       model: ANTHROPIC_MODEL,
       max_tokens: 800,
-      system: CATSPEAK_SYSTEM,
+      system: withLanguage(CATSPEAK_SYSTEM, req.lang),
       output_config: { effort: "low", format: zodOutputFormat(CatSpeakSchema) },
       messages: [{ role: "user", content: buildCatSpeakUserText(req) }],
     });

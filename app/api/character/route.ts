@@ -1,5 +1,6 @@
 import { aiErrorResponse } from "@/lib/ai/errors";
 import { generateCharacter } from "@/lib/ai";
+import { isLang } from "@/lib/i18n/lang";
 import { clientIp, rateLimited } from "@/lib/rateLimit";
 
 // The image arrives as base64. The client already downscales it, but the server enforces a limit too
@@ -21,9 +22,10 @@ export async function POST(request: Request) {
     return error("invalid_json", 400);
   }
 
-  const { image, mediaType } = (body ?? {}) as {
+  const { image, mediaType, lang } = (body ?? {}) as {
     image?: unknown;
     mediaType?: unknown;
+    lang?: unknown;
   };
   if (
     typeof image !== "string" ||
@@ -34,7 +36,7 @@ export async function POST(request: Request) {
   if (image.length > MAX_BASE64_LENGTH) return error("image_too_large", 413);
 
   try {
-    const result = await generateCharacter(image, mediaType as AllowedType);
+    const result = await generateCharacter(image, mediaType as AllowedType, isLang(lang) ? lang : "en");
     if (!result.ok) return error(result.reason, 422);
     return Response.json({ character: result.character });
   } catch (e) {

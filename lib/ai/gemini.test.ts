@@ -19,6 +19,7 @@ const speakReq: SpeakRequest = {
     pitchHz: 500, pitchBand: "mid", contour: "rising", loudness: "medium", silent: false,
   },
   bondLevel: 3,
+  lang: "en",
   recent: ["the previous line"],
 };
 
@@ -136,7 +137,7 @@ describe("retry on 503", () => {
 describe("generateCatSpeak", () => {
   it("sends the owner's message and returns cleaned cat sounds", async () => {
     respond = ok({ catSpeak: "Mrrrow? Prrr 123 <b>mew</b>!", tone: "soft and rising", mood: "curious" });
-    const r = await gemini.generateCatSpeak({ character: MOCK_CHARACTER, text: "Where are you?", bondLevel: 2 });
+    const r = await gemini.generateCatSpeak({ character: MOCK_CHARACTER, text: "Where are you?", bondLevel: 2, lang: "en" });
     expect(r).toEqual({ ok: true, catSpeak: { catSpeak: "Mrrrow? Prrr mew !", tone: "soft and rising", mood: "curious" } });
     const text = captured[0].body.contents[0].parts[0].text as string;
     expect(text).toContain("<owner_message>");
@@ -146,7 +147,7 @@ describe("generateCatSpeak", () => {
 
   it("treats a reply with no cat sounds as parse_failed", async () => {
     respond = ok({ catSpeak: "12345", tone: "flat", mood: "happy" });
-    expect(await gemini.generateCatSpeak({ character: MOCK_CHARACTER, text: "hi", bondLevel: 1 })).toEqual({
+    expect(await gemini.generateCatSpeak({ character: MOCK_CHARACTER, text: "hi", bondLevel: 1, lang: "en" })).toEqual({
       ok: false,
       reason: "parse_failed",
     });

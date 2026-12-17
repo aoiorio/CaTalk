@@ -18,7 +18,9 @@ import {
   buildSpeakUserText,
   cleanCatSpeak,
   clipSpeech,
+  withLanguage,
 } from "./prompts";
+import type { Lang } from "../i18n/lang";
 import type { CatSpeakResult, CharacterResult, ImageMediaType, SpeechResult } from "./types";
 
 // Alias that always points at the latest Flash-Lite: fast (1-2 s) and available on the free tier.
@@ -126,9 +128,9 @@ async function generateJson<T>(
   }
 }
 
-export async function generateCharacter(imageBase64: string, mediaType: ImageMediaType): Promise<CharacterResult> {
+export async function generateCharacter(imageBase64: string, mediaType: ImageMediaType, lang: Lang = "en"): Promise<CharacterResult> {
   const r = await generateJson(CharacterSchema, {
-    system: CHARACTER_SYSTEM,
+    system: withLanguage(CHARACTER_SYSTEM, lang),
     parts: [{ inlineData: { mimeType: mediaType, data: imageBase64 } }, { text: CHARACTER_USER_TEXT }],
     maxOutputTokens: 4096,
   });
@@ -137,13 +139,13 @@ export async function generateCharacter(imageBase64: string, mediaType: ImageMed
 
 export async function generateSpeech(req: SpeakRequest): Promise<SpeechResult> {
   const { text } = buildSpeakUserText(req);
-  const r = await generateJson(SpeechSchema, { system: SPEAK_SYSTEM, parts: [{ text }], maxOutputTokens: 2048 });
+  const r = await generateJson(SpeechSchema, { system: withLanguage(SPEAK_SYSTEM, req.lang), parts: [{ text }], maxOutputTokens: 2048 });
   return r.ok ? { ok: true, speech: clipSpeech(r.value) } : r;
 }
 
 export async function generateCatSpeak(req: CatSpeakRequest): Promise<CatSpeakResult> {
   const r = await generateJson(CatSpeakSchema, {
-    system: CATSPEAK_SYSTEM,
+    system: withLanguage(CATSPEAK_SYSTEM, req.lang),
     parts: [{ text: buildCatSpeakUserText(req) }],
     maxOutputTokens: 2048,
   });
