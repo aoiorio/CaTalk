@@ -1,5 +1,15 @@
 import { INITIAL_BOND, levelFromXp, type Bond } from "./game/bond";
 import {
+  INITIAL_STATS,
+  emptyDaily,
+  normalizeBadges,
+  normalizeDaily,
+  normalizeStats,
+  type BadgeId,
+  type Daily,
+  type Stats,
+} from "./game/quests";
+import {
   accessoryAvailable,
   backgroundAvailable,
   isAccessoryId,
@@ -7,7 +17,7 @@ import {
   type AccessoryId,
   type BackgroundId,
 } from "./game/unlocks";
-import type { Character, Speech } from "./schema";
+import { MOODS, type Character, type Speech } from "./schema";
 
 const KEY = "catalk:character:v1";
 const CHANGE_EVENT = "catalk:cat";
@@ -15,6 +25,20 @@ const CHANGE_EVENT = "catalk:cat";
 export type LogEntry = { line: string; mood: Speech["mood"]; meaning: string; at: number };
 /** A mood card in the collection (keeps the first line that showed that mood). */
 export type MoodEntry = { line: string; meaning: string; firstAt: number; count: number };
+
+/** A saved recording. The audio itself is in IndexedDB under the same id (see voiceClips.ts). */
+export type VoiceEntry = {
+  id: string;
+  at: number;
+  durationSec: number;
+  mood: Speech["mood"];
+  /** What the character said. */
+  line: string;
+  /** What the cat really means. */
+  meaning: string;
+};
+
+export const VOICE_LIMIT = 20;
 
 export type SavedCat = {
   character: Character;
@@ -25,6 +49,14 @@ export type SavedCat = {
   equipped: { accessory: AccessoryId; background: BackgroundId };
   log: LogEntry[];
   moods: Partial<Record<Speech["mood"], MoodEntry>>;
+  /** Saved meow recordings with their meaning, newest first. */
+  voices: VoiceEntry[];
+  /** Today's quest progress (see dailyFor: it may be from an earlier day). */
+  daily: Daily;
+  /** Lifetime counters used by badges. */
+  stats: Stats;
+  /** Earned badges and when. */
+  badges: Partial<Record<BadgeId, number>>;
 };
 
 export function newCat(character: Character, photo: string | null, now = Date.now()): SavedCat {
@@ -36,7 +68,31 @@ export function newCat(character: Character, photo: string | null, now = Date.no
     equipped: { accessory: "none", background: "milk" },
     log: [],
     moods: {},
+    voices: [],
+    daily: emptyDaily(""),
+    stats: { ...INITIAL_STATS },
+    badges: {},
   };
+}
+
+function normalizeVoices(input: unknown): VoiceEntry[] {
+  if (!Array.isArray(input)) return [];
+  const out: VoiceEntry[] = [];
+  for (const v of input) {
+    if (!v || typeof v !== "object") continue;
+    const e = v as Partial<VoiceEntry>;
+    if (typeof e.id !== "string" || !e.id || typeof e.at !== "number") continue;
+    if (!MOODS.includes(e.mood as Speech["mood"])) continue;
+    out.push({
+      id: e.id,
+      at: e.at,
+      durationSec: typeof e.durationSec === "number" && Number.isFinite(e.durationSec) ? e.durationSec : 0,
+      mood: e.mood as Speech["mood"],
+      line: typeof e.line === "string" ? e.line : "",
+      meaning: typeof e.meaning === "string" ? e.meaning : "",
+    });
+  }
+  return out.slice(0, VOICE_LIMIT);
 }
 
 /** Fills in defaults for data saved in older formats, and repairs broken values. */
@@ -64,6 +120,10 @@ export function normalizeCat(input: unknown): SavedCat | null {
     },
     log: Array.isArray(r.log) ? r.log.slice(0, 30) : [],
     moods: r.moods && typeof r.moods === "object" ? r.moods : {},
+    voices: normalizeVoices(r.voices),
+    daily: normalizeDaily(r.daily),
+    stats: normalizeStats(r.stats),
+    badges: normalizeBadges(r.badges),
   };
 }
 

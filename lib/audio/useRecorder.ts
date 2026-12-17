@@ -10,7 +10,8 @@ export type RecorderError = "mic_denied" | "unsupported" | "decode_failed" | nul
 type Options = {
   /** Maximum recording time in ms. Recording stops and is analyzed automatically after this. */
   maxMs?: number;
-  onFeatures: (features: VoiceFeatures) => void;
+  /** `clip` is the raw recording, so the caller can offer to save it. It is never uploaded. */
+  onFeatures: (features: VoiceFeatures, clip: Blob) => void;
 };
 
 /**
@@ -106,7 +107,7 @@ export function useRecorder({ maxMs = 8000, onFeatures }: Options) {
           const audio = await decodeCtx.decodeAudioData(await blob.arrayBuffer());
           decodeCtx.close().catch(() => {});
           const features = extractFeatures(audio.getChannelData(0), audio.sampleRate);
-          onFeaturesRef.current(features);
+          onFeaturesRef.current(features, blob);
         } catch {
           setError("decode_failed");
         } finally {

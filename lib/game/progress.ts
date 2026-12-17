@@ -1,5 +1,5 @@
-import type { Speech } from "../schema";
-import type { SavedCat } from "../storage";
+import { cleanName, type Speech } from "../schema";
+import { VOICE_LIMIT, type SavedCat, type VoiceEntry } from "../storage";
 import { applyPet, applyTalk } from "./bond";
 import { newlyUnlocked, type Unlock } from "./unlocks";
 
@@ -57,4 +57,20 @@ export function recordPet(cat: SavedCat, now: Date = new Date()) {
 
 export function equip(cat: SavedCat, patch: Partial<SavedCat["equipped"]>): SavedCat {
   return { ...cat, equipped: { ...cat.equipped, ...patch } };
+}
+
+/** Renames the character. An empty or unusable name leaves the old one in place. */
+export function renameCat(cat: SavedCat, rawName: string): SavedCat {
+  const name = cleanName(rawName);
+  return name ? { ...cat, character: { ...cat.character, name } } : cat;
+}
+
+/** Adds a saved recording (newest first). Returns the ids of recordings pushed out by the limit. */
+export function addVoice(cat: SavedCat, entry: VoiceEntry) {
+  const all = [entry, ...cat.voices.filter((v) => v.id !== entry.id)];
+  return { cat: { ...cat, voices: all.slice(0, VOICE_LIMIT) }, dropped: all.slice(VOICE_LIMIT).map((v) => v.id) };
+}
+
+export function removeVoice(cat: SavedCat, id: string): SavedCat {
+  return { ...cat, voices: cat.voices.filter((v) => v.id !== id) };
 }

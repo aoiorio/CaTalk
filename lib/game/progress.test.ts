@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { MOCK_CHARACTER } from "../mock";
 import type { Speech } from "../schema";
-import { newCat, normalizeCat } from "../storage";
-import { recordPet, recordTalk } from "./progress";
+import { VOICE_LIMIT, newCat, normalizeCat, type VoiceEntry } from "../storage";
+import { addVoice, recordPet, recordTalk, removeVoice, renameCat } from "./progress";
 
 const speech = (mood: Speech["mood"], line = "Hello"): Speech => ({ line, mood, meaning: "A greeting" });
 const at = new Date("2026-12-17T12:00:00");
@@ -72,5 +72,64 @@ describe("normalizeCat", () => {
   it("broken data becomes null", () => {
     expect(normalizeCat(null)).toBeNull();
     expect(normalizeCat({ photo: "x" })).toBeNull();
+  });
+});
+
+describe("renameCat", () => {
+  const base = newCat(MOCK_CHARACTER, null);
+
+  it("renames and tidies the name", () => {
+    expect(renameCat(base, "  Mochi   Maru ").character.name).toBe("Mochi Maru");
+    expect(renameCat(base, "もち").character.name).toBe("もち");
+  });
+
+  it("limits the length and strips markup and control characters", () => {
+    expect(renameCat(base, "x".repeat(60)).character.name).toHaveLength(24);
+    expect(renameCat(base, "<b>Mochi</b>\n").character.name).toBe("b Mochi /b");
+  });
+
+  it("keeps the old name when the new one is empty", () => {
+    expect(renameCat(base, "   ").character.name).toBe(MOCK_CHARACTER.name);
+    expect(renameCat(base, "").character.name).toBe(MOCK_CHARACTER.name);
+  });
+
+  it("does not touch anything else", () => {
+    const renamed = renameCat(base, "Mochi");
+    expect({ ...renamed, character: { ...renamed.character, name: base.character.name } }).toEqual(base);
+  });
+});
+
+describe("saved voices", () => {
+  const entry = (id: string): VoiceEntry => ({ id, at: 1, durationSec: 2, mood: "hungry", line: "Dinner?", meaning: "Where's my dinner?" });
+
+  it("adds newest first and removes by id", () => {
+    let cat = newCat(MOCK_CHARACTER, null);
+    cat = addVoice(cat, entry("a")).cat;
+    cat = addVoice(cat, entry("b")).cat;
+    expect(cat.voices.map((v) => v.id)).toEqual(["b", "a"]);
+    expect(removeVoice(cat, "b").voices.map((v) => v.id)).toEqual(["a"]);
+  });
+
+  it("keeps at most VOICE_LIMIT and reports the dropped ones", () => {
+    let cat = newCat(MOCK_CHARACTER, null);
+    let dropped: string[] = [];
+    for (let i = 0; i < VOICE_LIMIT + 3; i++) ({ cat, dropped } = addVoice(cat, entry(`v${i}`)));
+    expect(cat.voices).toHaveLength(VOICE_LIMIT);
+    expect(cat.voices[0].id).toBe(`v${VOICE_LIMIT + 2}`);
+    expect(dropped).toEqual(["v2"]);
+  });
+
+  it("saving the same id twice does not duplicate it", () => {
+    let cat = addVoice(newCat(MOCK_CHARACTER, null), entry("a")).cat;
+    cat = addVoice(cat, entry("a")).cat;
+    expect(cat.voices).toHaveLength(1);
+  });
+
+  it("old saves without voices load with an empty list, and bad entries are dropped", () => {
+    const old = { ...newCat(MOCK_CHARACTER, null) } as Partial<ReturnType<typeof newCat>>;
+    delete old.voices;
+    expect(normalizeCat(old)?.voices).toEqual([]);
+    const messy = { ...newCat(MOCK_CHARACTER, null), voices: [entry("ok"), { id: 5 }, null, { ...entry("bad"), mood: "nope" }] };
+    expect(normalizeCat(messy)?.voices.map((v) => v.id)).toEqual(["ok"]);
   });
 });
