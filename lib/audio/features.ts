@@ -24,7 +24,8 @@ const MERGE_GAP_MS = 150; // gaps shorter than this are treated as the same call
 const MIN_BURST_MS = 80; // ignore noises shorter than this
 const PITCH_MIN_HZ = 150;
 const PITCH_MAX_HZ = 1200;
-const ABS_FLOOR = 0.012; // anything quieter than this counts as silence
+const ABS_FLOOR = 0.003; // anything quieter than this counts as silence (phone mics are quiet)
+const MIN_SNR = 2.5; // the loudest moment must stand out from the background by at least this factor
 
 function round(n: number, digits = 2) {
   const f = 10 ** digits;
@@ -101,8 +102,14 @@ export function extractFeatures(samples: Float32Array, sampleRate: number): Voic
   };
   if (maxRms < ABS_FLOOR) return silentResult;
 
+  // Judge "is there a voice" against the recording's own background level, not a fixed volume,
+  // so a quiet phone microphone still works while steady noise alone does not.
+  const sorted = [...rms].sort((a, b) => a - b);
+  const noise = sorted[Math.floor(sorted.length * 0.2)] ?? 0;
+  if (maxRms < noise * MIN_SNR) return silentResult;
+
   // --- Find the stretches with sound (bursts) ---
-  const threshold = Math.max(ABS_FLOOR, maxRms * 0.25);
+  const threshold = Math.max(ABS_FLOOR, maxRms * 0.25, noise * 2);
   const voiced = rms.map((v) => v >= threshold);
 
   const bursts: { start: number; end: number }[] = []; // frame indices [start, end)

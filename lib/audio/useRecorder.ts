@@ -67,9 +67,10 @@ export function useRecorder({ maxMs = 8000, onFeatures }: Options) {
     }
     setStatus("starting");
     try {
-      // Turn off automatic adjustments so loudness and pitch are captured as plainly as possible
+      // Echo cancellation and noise suppression can eat a cat's voice, so they stay off.
+      // Auto gain stays ON: phone microphones are quiet, and a cat across the room would otherwise read as silence.
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
       });
       streamRef.current = stream;
 
@@ -78,6 +79,8 @@ export function useRecorder({ maxMs = 8000, onFeatures }: Options) {
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       const ctx = new AudioCtx();
       ctxRef.current = ctx;
+      // On iOS a context created after an await starts suspended, which left the level meter dead
+      if (ctx.state !== "running") await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 300))]);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 1024;
       ctx.createMediaStreamSource(stream).connect(analyser);

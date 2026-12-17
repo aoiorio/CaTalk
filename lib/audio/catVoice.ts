@@ -212,8 +212,11 @@ export function renderCatVoice(
   const noise = noiseBuffer(ctx);
 
   const master = ctx.createGain();
-  master.gain.value = 0.7;
+  master.gain.value = 1.6; // phone speakers are weak and the raw voice is quiet, so this is deliberately loud
   const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -8; // act as a limiter near the top instead of squashing everything
+  comp.knee.value = 6;
+  comp.ratio.value = 12;
   master.connect(comp);
   comp.connect(destination);
 
@@ -401,7 +404,25 @@ function audioContext(): AudioContext | null {
  */
 export function primeAudio() {
   const ctx = audioContext();
-  if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
+  if (!ctx) return;
+  try {
+    // iOS 17+: let Web Audio play even when the silent (ringer) switch is on
+    const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = "playback";
+  } catch {
+    /* not supported */
+  }
+  // iOS can report "interrupted" as well as "suspended", so resume anything that isn't running
+  if (ctx.state !== "running") ctx.resume().catch(() => {});
+  try {
+    // Phones only fully unlock audio once a sound has been started inside the gesture: play a silent blip
+    const src = ctx.createBufferSource();
+    src.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+    src.connect(ctx.destination);
+    src.start(0);
+  } catch {
+    /* ignore */
+  }
 }
 
 export type Playback = { done: Promise<void>; stop: () => void };
@@ -418,7 +439,8 @@ export function playCatSpeak(text: string, options: PlanOptions = {}): Playback 
   const done = new Promise<void>((resolve) => {
     const begin = async () => {
       try {
-        if (ctx.state === "suspended") await ctx.resume();
+        // resume() can hang forever on phones when it isn't allowed, so don't wait for it for long
+        if (ctx.state !== "running") await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 400))]);
       } catch {
         /* if resume is blocked, scheduling below is simply silent */
       }
